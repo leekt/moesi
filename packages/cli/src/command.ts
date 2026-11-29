@@ -22,7 +22,7 @@ import { checkFleetParity, MoesiFleetParityError, parseFleetBaseline } from "moe
 import { callCheckEvidence, configurationEvidence, storageCheckEvidence } from "./cell-evidence.js";
 import { type CliCetaneRuntimeFactory, createCliCetaneRuntime } from "./cetane-runtime.js";
 import { renderErrorHuman } from "./error-output.js";
-import { CliError, type CliErrorCode } from "./errors.js";
+import { CliError, type CliErrorCode, OAATH_AUTHORIZATION_ERROR_CODES } from "./errors.js";
 import {
   createCliExecutionReview,
   executionReviewFromRecord,
@@ -345,7 +345,7 @@ async function runVerify(arguments_: VerifyArguments, io: CliIo): Promise<number
 async function runAuthorize(arguments_: AuthorizeArguments, io: CliIo): Promise<number> {
   const plan = await readPlanArtifact(arguments_.planPath, io);
   if (plan.steps.length === 0)
-    throw new CliError("invalid_arguments", "plan has no calls to authorize");
+    throw new CliError("oaath_plan_has_no_calls", "plan has no calls to authorize");
   const runtime = await (io.createOAAthRuntime ?? createCliOAAthRuntime)(arguments_.clientModule);
   try {
     const permission = await runtime.authorize(plan, arguments_.packing);
@@ -1556,9 +1556,11 @@ const CLI_ERROR_CODES = new Set<string>([
   "execution_review_mismatch",
   "oaath_adapter_unavailable",
   "oaath_client_invalid",
+  "oaath_plan_has_no_calls",
   "oaath_permission_failed",
   "oaath_permission_unavailable",
   "oaath_cleanup_failed",
+  ...OAATH_AUTHORIZATION_ERROR_CODES,
   "internal",
 ]);
 const EXECUTION_ERROR_CODES = new Set<string>([

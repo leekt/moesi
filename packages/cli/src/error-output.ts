@@ -1,5 +1,6 @@
 import { MoesiManifestError } from "moesi";
 import { CliError } from "./errors.js";
+import { providerGuidance } from "./guidance.js";
 
 // Only fixed, reviewed copy crosses this boundary. Never render Error.message,
 // arbitrary property names, paths, URLs, or upstream diagnostics.
@@ -112,9 +113,22 @@ const ERROR_HELP: Readonly<Record<string, string>> = {
   oaath_adapter_unavailable:
     "Install @moesi/oaath and its exact compatible @oaath/sdk peer in the CLI application.",
   oaath_client_invalid:
-    "The client module could not provide valid OAAth options. Export openOAAth() returning { oaath, account?, owner?, signer?, sender? }.",
+    "The client module could not provide valid OAAth options. Export openOAAth() returning { oaath, account?, owner?, signer?, payer?, lane? }.",
+  oaath_plan_has_no_calls:
+    "This plan contains no deployment calls. Use moesi inspect with the saved plan to see its disposition, or moesi verify to check current chain state.",
   oaath_permission_failed:
     "OAAth could not request or reuse permission. Check the SDK account and authorization configuration, then review existing authority before retrying.",
+  oaath_input_invalid:
+    "The plan or client options could not be used to request permission. Check the plan's calls and the options returned by openOAAth().",
+  oaath_sdk_invalid:
+    "The OAAth client returned unsupported evidence. Reopen the configured client with the SDK version supported by the adapter.",
+  oaath_review_unavailable:
+    "OAAth could not check the account's permission for this plan. Check its chain and bundler settings, then inspect the existing permission before retrying.",
+  oaath_review_changed:
+    "The OAAth permission changed during review. Check the current permission and obtain a fresh review before applying the plan.",
+  oaath_session_validation_failed: providerGuidance("oaath_session_validation_failed"),
+  oaath_sender_incompatible:
+    "The configured OAAth account does not match the required sender. Check the plan's sender type, account address and account ID.",
   oaath_permission_unavailable:
     "Owner execution needs no session permission. Run apply to estimate and review the owner operation.",
   oaath_cleanup_failed:

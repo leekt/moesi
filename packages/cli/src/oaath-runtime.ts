@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ExecutionPacking, MoesiExecutionProvider, ReviewedPlan } from "moesi";
-import { CliError } from "./errors.js";
+import { CliError, OAATH_AUTHORIZATION_ERROR_CODES } from "./errors.js";
 
 export interface CliOAAthPermission {
   readonly status: "requested" | "reused";
@@ -57,8 +57,12 @@ export const createCliOAAthRuntime: CliOAAthRuntimeFactory = async (clientModule
             packing,
             ...(account ? { account } : {}),
           });
-        } catch {
-          throw new CliError("oaath_permission_failed", "OAAth permission request failed");
+        } catch (error) {
+          const code =
+            error instanceof adapter.OAAthAdapterError
+              ? OAATH_AUTHORIZATION_ERROR_CODES.find((known) => known === error.code)
+              : undefined;
+          throw new CliError(code ?? "oaath_permission_failed", "OAAth permission request failed");
         }
       },
       async close() {

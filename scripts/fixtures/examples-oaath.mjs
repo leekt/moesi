@@ -27,10 +27,23 @@ try {
         }),
       );
       const oaath = await fixture.openClient();
+      let pendingNotices = 0;
       const outcome =
         name === "minimal-oaath"
-          ? await minimal({ oaath, publicClient: publicClients.get(chainIds[0]) })
+          ? await minimal({
+              oaath,
+              publicClient: publicClients.get(chainIds[0]),
+              onPending(notice) {
+                assert.ok(Object.isFrozen(notice));
+                assert.ok(/^[A-Za-z0-9_-]{8}$/u.test(notice.matchCode));
+                assert.ok(Number.isSafeInteger(notice.expiresAt));
+                assert.equal(fixture.approvalCount, 0);
+                assert.equal(fixture.submissionCount, 0);
+                pendingNotices += 1;
+              },
+            })
           : await multichain({ oaath, publicClients });
+      if (name === "minimal-oaath") assert.equal(pendingNotices, 1);
       assert.equal(outcome.authorization.status, "requested");
       assert.equal(fixture.approvalCount, 1);
       assert.equal(fixture.submissionCount, chainIds.length);

@@ -209,14 +209,16 @@ second signal uses Node's default hard termination.
 
 ## OAAth execution
 
-Install `@moesi/oaath` and its compatible public `@oaath/sdk` peer in the CLI's
-application. For this development revision use the exact checksummed artifacts
-in `vendor/oaath`; registry SDK 0.1.0 lacks the required APIs. The adapter is an
-optional CLI peer and is imported only when OAAth is selected.
+Install `@moesi/oaath` and its exact `@oaath/sdk@0.3.0` peer in the CLI's
+application. This checkout uses the checksummed artifacts in `vendor/oaath`.
+The adapter is an optional CLI peer and is imported only when OAAth is selected.
+For issuer-backed session authorization, `moesi authorize` waits for the owner
+to approve the Grant. It can also reopen a retained Grant. The SDK 0.3.0 peer
+completes the approval in that invocation and returns the approved Grant.
 
 Supply `--oaath-client ./client.mjs`, an explicit local JavaScript module with
 `export async function openOAAth()` returning the options for
-`createOAAthExecutionProvider`: `{ oaath, account?, owner?, signer?, sender? }`.
+`createOAAthExecutionProvider` (`{ oaath, account?, owner?, signer?, payer?, lane? }`).
 This module is application code and is executed when selected. It owns the SDK
 realm, credentials and durable store configuration. Each invocation must reopen
 the same realm/stores for review and recovery. The CLI closes the returned SDK

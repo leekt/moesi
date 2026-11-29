@@ -35,7 +35,7 @@ export function openOAAth() {
       await rm(directory, { recursive: true, force: true });
     }
   });
-  it("loads the explicit factory and closes its SDK without revoking", async () => {
+  it("loads the factory with payer and lane and closes its SDK without revoking", async () => {
     const directory = await mkdtemp(join(tmpdir(), "moesi-client-"));
     try {
       const marker = join(directory, "closed");
@@ -43,11 +43,17 @@ export function openOAAth() {
       await writeFile(
         module,
         `import { writeFile } from "node:fs/promises";
-export async function openOAAth() { return { oaath: Object.freeze({
-  connect: async () => { throw new Error("unexpected_connection"); },
-  close: async () => writeFile(${JSON.stringify(marker)}, "closed"),
-  disconnect: async () => { throw new Error("unexpected_revocation"); },
-}) }; }`,
+export async function openOAAth() {
+  return {
+    oaath: Object.freeze({
+      connect: async () => { throw new Error("unexpected_connection"); },
+      close: async () => writeFile(${JSON.stringify(marker)}, "closed"),
+      disconnect: async () => { throw new Error("unexpected_revocation"); },
+    }),
+    payer: { kind: "connected-eoa", wallet: { request() { throw new Error("unexpected_wallet_request"); } } },
+    lane: { id: "deploy", nonceKey: 1n },
+  };
+}`,
       );
       const runtime = await createCliOAAthRuntime(module);
       expect(runtime.provider.id).toBe("oaath");
@@ -66,7 +72,15 @@ export async function openOAAth() { return { oaath: Object.freeze({
       await writeFile(
         module,
         `import { writeFile } from "node:fs/promises";
-export async function openOAAth() { return { oaath: { close: async () => writeFile(${JSON.stringify(marker)}, "closed") } }; }`,
+export async function openOAAth() {
+  return {
+    oaath: {
+      connect: async () => { throw new Error("unexpected_connection"); },
+      close: async () => writeFile(${JSON.stringify(marker)}, "closed"),
+    },
+    sender: "bundler",
+  };
+}`,
       );
       await expect(createCliOAAthRuntime(module)).rejects.toMatchObject({
         code: "oaath_client_invalid",
