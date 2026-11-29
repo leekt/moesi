@@ -1,16 +1,52 @@
 # moesi
 
-For background recovery, use `moesi.resume({ runId, provider, mode: "observe-only" })`
-and await the returned Run's `wait()`. It observes retained references and verifies
-convergence, but never calls provider review, preparation, or submission. Untouched
-operations stay pending and report `pending-execution`; the Run remains
-`recovery-required`. The default `mode: "continue"` may execute untouched work
-after checking the retained plan and authority. Ambiguous submission fences never
-authorize resubmission in either mode. Run results use `moesi.run-result/v9`.
+Plan contract deployments from a manifest, review the exact operations, and verify
+that the chain matches the desired state.
 
-Persist fleet scans with `observeFleetChain` from `moesi/fleet` and the Node-only
-`SqliteFleetObservationStore` from `moesi/node`. See [durable fleet observations](../../docs/fleet-observations.md)
-for offline loading, retained evidence, concurrent scans and host integration.
+## Plan your first deployment
+
+Install with `bun add moesi`. Save a manifest beside this script as `moesi.json`,
+or change the file name below to use your YAML manifest. Set `MOESI_RPC_URL`
+to your RPC endpoint and change `chainId` to match it.
+The [minimal manifest](https://github.com/leekt/moesi/blob/main/examples/minimal.manifest.json)
+targets a chain with the canonical CREATE2 factory installed.
+
+```js
+import { readFile } from "node:fs/promises";
+import { createMoesi, parseManifestText } from "moesi";
+import { createCetaneObserver } from "moesi/cetane";
+
+const rpcUrl = process.env.MOESI_RPC_URL;
+if (!rpcUrl) throw new Error("Set MOESI_RPC_URL to your RPC endpoint");
+const chainId = 31337;
+const manifest = parseManifestText(await readFile(new URL("./moesi.json", import.meta.url), "utf8"));
+const observer = createCetaneObserver({ chains: { [chainId]: { rpcUrls: [rpcUrl] } } });
+const moesi = createMoesi({ observer });
+const plan = await moesi.plan({ manifest, chains: [chainId] });
+console.log(plan.disposition, plan.steps.length);
+```
+
+`plan` only reads chain state. Inspect `plan.cells` for drift and blockers,
+and `plan.steps` for the exact proposed calls. A `converged` plan needs no
+changes. A `blocked`, `partial`, or `pending` plan calls for inspecting the
+affected cells before proceeding.
+
+## Choose an import
+
+| Entry | Use it for |
+| --- | --- |
+| `moesi` | Parse manifests and create a client to discover, plan, review, apply, resume, or verify. |
+| `moesi/cetane` | Read through RPC URL pools or existing Cetane clients, and execute with an ordinary wallet. |
+| `moesi/fleet` | Author fleets, retain scans, and check parity with `defineFleet`, `observeFleetChain`, and `checkFleetParity`. |
+| `moesi/node` | Use `SqliteFleetObservationStore` for [durable fleet observations](https://github.com/leekt/moesi/blob/main/docs/fleet-observations.md) in Node.js. |
+| [`@moesi/oaath`](https://github.com/leekt/moesi/tree/main/packages/oaath-adapter) | Execute through an existing OAAth smart account with the adapter's pinned SDK peer. |
+
+Both execution providers follow the same
+[review, apply, and recovery workflow](#lifecycle-and-recovery). To try it
+end to end in this repository, run `bun run examples:local minimal-cetane` or
+`bun run examples:local minimal-oaath`. The
+[examples](https://github.com/leekt/moesi/tree/main/examples) use packed packages
+and local Anvil.
 
 ## Reading a fleet through RPC URL pools
 
@@ -107,7 +143,7 @@ Run `bun run bench:observation` at the repository root for a network-free
 planning and verification benchmark. It reports elapsed time, HTTP exchanges,
 and RPC method counts with a simulated 10 ms response time. RPC counts measure
 request volume; actual provider charges depend on the provider's pricing.
-The [recorded comparison](../../docs/dx-review/observation-performance-evidence.json)
+The [recorded comparison](https://github.com/leekt/moesi/blob/main/docs/dx-review/observation-performance-evidence.json)
 includes the baseline commit, all samples, and medians for both batching modes.
 
 `plan` and `verify` accept an optional `signal` and reject with
@@ -128,7 +164,8 @@ request bodies, and abort reasons are excluded. Custom adapters can throw
 Keep `createCetaneObservationAdapter` when you already own the Cetane client and
 transport policy; the URL pool is available through `createCetaneObserver`.
 
-Credentialed RPC URLs work everywhere Moesi or your code builds a transport.
+Library RPC URL pools and `createHttpTransport` accept URLs with userinfo.
+CLI `--chain` and `--peer-chain` arguments require URLs without userinfo.
 `rpcEndpoint(url)` validates one HTTP(S) URL and returns a frozen
 `{ url, headers }`. Userinfo moves into an `Authorization: Basic …` header and
 out of the URL, because fetch rejects URLs that contain credentials; `headers`
@@ -257,8 +294,8 @@ and literal bytes have the same canonical identity. `MoesiManifest` accepts
 source expressions; `ResolvedMoesiManifest`, `ParsedManifest`, and reviewed plans
 contain only literal bytes.
 
-The manifest schema is v6, reviewed-plan schema is v7, and deployment-run schema is v9. Stale
-artifacts must be recreated. Version checks precede field validation.
+Invalid semantic checks report `MoesiManifestError.code` and the source contract
+position in `path`, for example `manifest.contracts[1].semanticChecks`.
 
 Every resource can declare `semanticChecks` (default `[]`), a closed read-only
 set of desired owner, role and proxy facts. For example:
@@ -449,19 +486,23 @@ Use `parseReviewedPlan(JSON.parse(source))` at that file boundary; do not edit
 reviewed calls after planning. The CLI wraps this artifact in `moesi.cli-plan/v7`.
 
 `reviewExecution({ plan, provider })` creates an immutable decision bound to the
-exact plan and provider. Inspect it before calling `apply`. A blocked review
-cannot execute. Changed calls or provider settings require a new review.
+exact plan and provider instance. Present it before calling `apply`. A
+`blocked` review gives `provider.reasons` to resolve before reviewing again.
+Use the same provider instance and returned review object for a fresh apply.
+Changed calls or a recreated provider require a new review.
 `apply` returns a lazy `DeploymentRun`; execution begins with `run.wait()`.
 Keep `run.runId` and your durable store for recovery. Repeated waits on the same
 run share the operation. Use `run.requestStop()` for a cooperative stop.
 
-For recovery, recreate the client with the same durable store and use
-`await client.resume({ runId, provider })`, then `await run.wait()`. Retained
-references are observed without resubmission. Reachable pending operations
-require the reviewed authority and may submit; a submission fence without a
-reference remains ambiguous. Do not delete stored progress to force a retry.
-A converged run includes fresh deployment verification. A finalized transaction
-alone does not prove convergence.
+To reconnect after an interruption, recreate the client with its durable store
+and use `await client.resume({ runId, provider, mode: "observe-only" })`, then
+`await run.wait()`. This observes saved references and verifies convergence.
+Untouched operations stay pending with `pending-execution`, leaving the Run in
+`recovery-required`. Select `mode: "continue"` when the operator intends to
+execute reachable work and the reviewed authority is available. A submission
+fence without a reference remains ambiguous in either mode. Keep saved progress
+for recovery. Report deployment success from `result.status === "converged"`,
+which includes fresh deployment verification.
 
 `verify({ plan })` checks saved plans without a signer or store. Treat
 `unreadable` as missing evidence, not as drift or success.
@@ -523,8 +564,17 @@ hashes before submission. For prerequisites created earlier in an atomic
 operation, runtime verification is deferred to convergence. Semantic storage,
 call or configuration drift does not change the runtime prerequisite check.
 
-The current execution-review, deployment-run and run-result schemas are v3, v11
-and v9 respectively. Recreate old artifacts; no in-place upgrade is provided.
+Use the package's exported version constants when consuming these artifacts.
+Recreate artifacts with obsolete versions.
+
+| Artifact | Current version |
+| --- | --- |
+| Manifest | `moesi.manifest/v8` |
+| Reviewed plan | `moesi.reviewed-plan/v9` |
+| Execution review | `moesi.execution-review/v3` |
+| Deployment Run | `moesi.deployment-run/v11` |
+| Run result | `moesi.run-result/v9` |
+| Verification result | `moesi.verification-result/v6` |
 
 ### Configuration batches and peer readiness
 
@@ -654,4 +704,4 @@ constructing a transaction does not prove a chain will accept or deploy it.
 
 ## Account authority drift
 
-Declare an `accountModules` expectation on a contract and use `createCetaneObserver` to check Kernel 0.4.0 authority at the pinned block. Results distinguish installed state, history counts and incomplete coverage. Explicit reviewed removal self-calls can use a smart-account-capable execution provider, followed by fresh verification. See the [manifest, coverage and removal guide](../../docs/dx-review/account-modules-follow-up.md).
+Declare an `accountModules` expectation on a contract and use `createCetaneObserver` to check Kernel 0.4.0 authority at the pinned block. Results distinguish installed state, history counts and incomplete coverage. Explicit reviewed removal self-calls can use a smart-account-capable execution provider, followed by fresh verification. See the [manifest, coverage and removal guide](https://github.com/leekt/moesi/blob/main/docs/dx-review/account-modules-follow-up.md).
