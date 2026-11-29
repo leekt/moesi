@@ -27,7 +27,7 @@ const RUN_RECOVERY: Record<RunExecutionFailure, string> = {
   "call-mismatch":
     "The observed operation does not match the reviewed calls. Investigate its retained reference before submitting any replacement work.",
   "execution-unresolved":
-    "A submitted operation is still pending or could not be observed. Use resume with the original store and provider settings to observe it without resending.",
+    "A submitted operation is still pending or could not be observed. Use resume --observe-only with the original store and provider settings to observe it without resending.",
   "submission-ambiguous":
     "An operation may have been submitted, but no reference was retained. Preserve the run store and reconcile the sender's transaction history. Resume cannot safely resend this operation.",
   "stop-requested":
@@ -95,6 +95,12 @@ const PROVIDER_HELP: Readonly<Record<string, string>> = {
     "The OAAth authority or submission policy changed. Obtain a fresh review before accepting execution.",
   oaath_session_validation_failed:
     "The session could not validate this operation. Check the installed permission and signer, then review again.",
+  "multicall3-sender-dependent":
+    "Some calls depend on the original sender. Use --packing per-step to review them as separate transactions.",
+  "multicall3-value-unsupported":
+    "The batch cannot send the required value. Use --packing per-step to review the calls separately.",
+  "multicall3-unavailable":
+    "The reviewed Multicall3 contract is unavailable. Use --packing per-step to review the calls separately.",
   "sender-mismatch":
     "The signer differs from the plan's required sender. Supply the required signer and review again.",
   "observer-unavailable":

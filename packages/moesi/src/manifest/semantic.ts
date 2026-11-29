@@ -16,7 +16,7 @@ const WORD = /^0x[0-9a-fA-F]{64}$/;
 const ID = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,94}[a-zA-Z0-9])?$/;
 const ZERO = "0x0000000000000000000000000000000000000000";
 
-export function parseSemanticChecks(value: unknown): SemanticCheck[] {
+export function parseSemanticChecks(value: unknown, path: string): SemanticCheck[] {
   if (value === undefined) return [];
   try {
     if (!Array.isArray(value)) fail();
@@ -112,11 +112,14 @@ export function parseSemanticChecks(value: unknown): SemanticCheck[] {
     });
     return checks.sort((a, b) => compareAscii(a.id, b.id));
   } catch {
-    return fail();
+    return fail(path);
   }
 }
 
-export function compileResourceChecks(resource: ContractResource): {
+export function compileResourceChecks(
+  resource: ContractResource,
+  path?: string,
+): {
   readonly checks: ReviewedCallCheck[];
   readonly storageChecks: ReviewedStorageCheck[];
 } {
@@ -204,7 +207,7 @@ export function compileResourceChecks(resource: ContractResource): {
     new Set(storageChecks.map(({ id }) => id)).size !== storageChecks.length ||
     new Set(storageChecks.map(({ slot }) => slot)).size !== storageChecks.length
   )
-    fail();
+    fail(path);
   checks.sort((a, b) => compareAscii(a.id, b.id));
   storageChecks.sort((a, b) => compareAscii(a.id, b.id));
   return { checks, storageChecks };
@@ -245,10 +248,10 @@ function word(value: unknown): Hex {
   return value.toLowerCase() as Hex;
 }
 
-function fail(): never {
+function fail(path = "manifest.semanticChecks"): never {
   throw new MoesiManifestError(
     "invalid_resource",
-    "manifest.semanticChecks",
+    path,
     "semantic checks are invalid or conflicting",
   );
 }

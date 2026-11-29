@@ -1,17 +1,5 @@
 # @moesi/cli
 
-RPC observation uses Moesi's shared Cetane observer: ten-second full-request
-timeouts, bounded retries, exact block-hash reads, and safe endpoint diagnostics.
-Rate-limited endpoints use a shared 500 ms cooldown, doubling per retry up to
-five seconds, while another endpoint remains available for failover.
-Human output shows `rpc-attempts` for unreadable evidence; JSON retains
-`cause.attempts` with endpoint indexes, categories, HTTP statuses, and RPC codes.
-Error JSON uses `moesi.cli-error/v2`. Raw URLs and provider messages are excluded.
-Runtime-close failures are secondary warnings on stderr (`moesi.cli-warning/v1`,
-code `runtime_cleanup_failed` with `--json`). They preserve the original result,
-error, and exit code, including safe-stop codes. Keep the SDK stores and inspect
-the saved Run before continuing; a cleanup warning never authorizes resubmission.
-
 `@moesi/cli` is the deployment-focused command line interface for Moesi.
 
 ```sh
@@ -23,7 +11,7 @@ moesi verify --plan ./plan.json --chain 8453=https://rpc.example --json
 moesi apply --plan ./plan.json --provider cetane --chain 8453=https://rpc.example \
   --signer 8453=MOESI_DEPLOYER_KEY --confirmations 2 --store ./.moesi/runs --json
 moesi resume --run 0x... --provider cetane --chain 8453=https://rpc.example \
-  --confirmations 2 --store ./.moesi/runs --json
+  --confirmations 2 --store ./.moesi/runs --observe-only --json
 moesi status --run 0x... --store ./.moesi/runs --json
 ```
 
@@ -39,6 +27,18 @@ They exclude arbitrary input keys, paths, URLs, and raw provider errors. Interac
 apply/resume runs show when execution begins and when a safe stop is requested;
 JSON output retains its artifact shape. A completed run shows actual execution
 and fresh resource evidence instead of repeating the initial review screen.
+
+RPC observation uses Moesi's shared Cetane observer with ten-second full-request
+timeouts, bounded retries, and exact block-hash reads. Rate-limited endpoints
+cool down for 500 ms, doubling per retry up to five seconds, while another
+endpoint remains available for failover. Human output shows `rpc-attempts` for
+unreadable evidence. JSON retains `cause.attempts` with endpoint indexes,
+categories, HTTP statuses, and RPC codes.
+
+Error JSON uses `moesi.cli-error/v2`. Runtime-close failures are secondary
+warnings on stderr (`moesi.cli-warning/v1`, code `runtime_cleanup_failed` with
+`--json`). These warnings preserve the original result, error, and exit code.
+Keep the SDK stores and inspect the saved Run before continuing.
 
 `plan --manifest` accepts JSON or YAML 1.2 regardless of the filename extension.
 Use `--manifest -` to read one document from stdin:
@@ -58,17 +58,14 @@ Configuration and attestation byte fields also accept explicit
 `resource-address-word` and `concat` expressions described in the
 [core manifest reference](../moesi/README.md). References resolve before RPC;
 plan/inspect/review output contains only exact bytes. Unknown IDs return
-`unknown_reference`. The current manifest schema is v6, reviewed-plan schema is v7 and
-deployment-run schema is v9, and the CLI plan wrapper is v6. Recreate stale artifacts; the
-CLI reports `unsupported_plan_artifact_version` or `unsupported_run_version`
-when their outer persisted versions are stale.
+`unknown_reference`. Recreate unsupported artifacts. The CLI reports
+`unsupported_plan_artifact_version` or `unsupported_run_version` when their
+outer versions are unsupported.
 
 Use manifest `semanticChecks` for explicit owner, role and ERC-1967 expectations
 as described in the core reference. Plan, inspect, execution review and verify
 retain semantic kinds and exact beacon call targets. These assertions are
 read-only; only separate managed configuration rules generate repair calls.
-CLI execution-review and run-result artifacts are v8; embedded core run results
-are v6 and verification results are v4. Recreate prior reviews before execution.
 
 Repeat `--chain` for multiple chains. Planning exits 0 for converged, 2 for
 changes, and 3 for blocked, partial, or pending state. Verification exits 0 for converged,
@@ -201,6 +198,10 @@ prepares, or submits an operation. It leaves untouched operations pending and
 exits 3 with `pending-execution`. Remove the flag and supply the original reviewed
 authority when ready to continue execution. Submitted references and ambiguous
 submission fences retain their existing recovery rules.
+Human output gives a `status` command with the run ID for incomplete runs.
+For unresolved submissions with retained references, it also gives an
+observation-only `resume` command. Replace the placeholders with the original
+settings. The command keeps RPC URLs and local paths out of the output.
 
 The first SIGINT or SIGTERM requests a safe stop without deleting or
 reclassifying durable progress. Handlers are removed after that request so a

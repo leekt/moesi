@@ -109,10 +109,13 @@ export function parseManifest(input: unknown): ParsedManifest {
   const addresses = new Map(
     sourceContracts.map((resource) => [resource.id, deriveResourceAddress(resource)]),
   );
-  const contracts = sourceContracts.map((resource) => resolveManifestResource(resource, addresses));
+  const contracts = sourceContracts.map((resource, index) => {
+    const resolved = resolveManifestResource(resource, addresses);
+    compileResourceChecks(resolved, `manifest.contracts[${index}].semanticChecks`);
+    return resolved;
+  });
   contracts.sort((left, right) => compareAscii(left.id, right.id));
   for (const resource of contracts) {
-    compileResourceChecks(resource);
     if (resource.kind === "managed") validateConfigurationBatches(resource.configuration);
   }
   deriveManagedDeploymentOrder(contracts);
@@ -174,7 +177,7 @@ function parseManagedResource(
     ...(contract.accountModules === undefined
       ? {}
       : { accountModules: parseModuleExpectation(contract.accountModules, path) }),
-    semanticChecks: parseSemanticChecks(contract.semanticChecks),
+    semanticChecks: parseSemanticChecks(contract.semanticChecks, `${path}.semanticChecks`),
     expectedRuntimeCodeHash: parseExpectedRuntimeCodeHash(contract, path),
     configuration: parseConfiguration(contract.configuration, `${path}.configuration`),
     checks: parseReadOnlyCallChecks(contract.checks, `${path}.checks`),
@@ -262,7 +265,7 @@ function parseExternalResource(
     ...(contract.accountModules === undefined
       ? {}
       : { accountModules: parseModuleExpectation(contract.accountModules, path) }),
-    semanticChecks: parseSemanticChecks(contract.semanticChecks),
+    semanticChecks: parseSemanticChecks(contract.semanticChecks, `${path}.semanticChecks`),
     expectedRuntimeCodeHash: parseExpectedRuntimeCodeHash(contract, path),
     checks: parseReadOnlyCallChecks(contract.checks, `${path}.checks`),
     storageChecks: parseStorageWordChecks(contract.storageChecks, `${path}.storageChecks`),

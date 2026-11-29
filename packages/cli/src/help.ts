@@ -89,7 +89,7 @@ Commands:
   moesi verify        Check fresh chain state without a signer.
   moesi authorize     Request or reuse an OAAth session permission.
   moesi apply         Review first; execute after explicit acceptance.
-  moesi resume        Recover saved operations without resending them.
+  moesi resume        Observe saved submissions or continue reviewed work.
   moesi status        Read saved execution progress offline.
 
 Start:

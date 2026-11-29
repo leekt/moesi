@@ -1,11 +1,13 @@
 # Run the public-package examples
 
-For a small CLI authoring example, use [minimal.manifest.json](minimal.manifest.json):
+For a small CLI authoring example, use [minimal.manifest.json](minimal.manifest.json).
+From the repository root with dependencies installed, build the CLI first.
 
 ```sh
-bun run --silent moesi plan --manifest examples/minimal.manifest.json \
+bun run build
+node ./packages/cli/dist/bin.js plan --manifest examples/minimal.manifest.json \
   --chain 8453=https://rpc.example --out ./plan.json
-bun run --silent moesi inspect --plan ./plan.json
+node ./packages/cli/dist/bin.js inspect --plan ./plan.json
 ```
 
 Supply your intended chain's RPC. Planning is read-only and exits 2 when changes

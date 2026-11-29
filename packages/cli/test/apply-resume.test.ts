@@ -489,12 +489,23 @@ describe("moesi apply and resume", () => {
       expect(applied.stderr()).toContain(`Run ${artifact.plan.planId}`);
       if (outcome === "finalized")
         expect(applied.stdout()).toContain("Fresh chain observation confirms");
+      else {
+        expect(applied.stdout()).toContain(
+          `moesi status --run ${artifact.plan.planId} --store '<original-directory>'`,
+        );
+      }
       if (outcome === "pending") expect(applied.stdout()).toContain("observe it without resending");
       if (outcome === "ambiguous")
         expect(applied.stdout()).toContain("Resume cannot safely resend");
       if (outcome === "stopped") {
         expect(applied.stdout()).toContain("Work stopped at a safe boundary");
         expect(applied.stderr()).toContain("Stop requested");
+      }
+      const observationCommand = `moesi resume --run ${artifact.plan.planId} --observe-only --provider cetane --store '<original-directory>' --confirmations 1 --chain '1=<original-rpc-url>'`;
+      if (outcome === "pending" || outcome === "stopped") {
+        expect(applied.stdout()).toContain(observationCommand);
+      } else {
+        expect(applied.stdout()).not.toContain("moesi resume --run");
       }
       expect(applied.stdout() + applied.stderr()).not.toContain(PRIVATE_KEY);
       expect(applied.stdout() + applied.stderr()).not.toContain("rpc-secret");
@@ -641,19 +652,15 @@ describe("moesi apply and resume", () => {
     expect(human.stdout()).toContain(
       `resource 1 registry ${EXTERNAL_ADDRESS} drift kind=external expected=${RUNTIME_HASH} observed=${RUNTIME_HASH} mode=verify-only execution-authority=none`,
     );
-    expect(human.stdout()).toContain(
-      `call-check 1 registry live simulation-caller=${EXTERNAL_CHECK_CALLER} readData=${EXTERNAL_CHECK_DATA} expected=${EXTERNAL_EXPECTED_RESULT} remediation=none execution-authority=none`,
-    );
     const mismatch = `call-check-mismatch 1 registry live status=drifted simulation-caller=${EXTERNAL_CHECK_CALLER} readData=${EXTERNAL_CHECK_DATA} expected=${EXTERNAL_EXPECTED_RESULT} observed=${EXTERNAL_DRIFTED_RESULT} remediation=none execution-authority=none`;
     expect(human.stdout()).toContain(mismatch);
+    expect(human.stdout().match(/^call-check[^\n]* 1 registry live /gm)).toHaveLength(1);
     expect(human.stdout().indexOf(mismatch)).toBeLessThan(
       human.stdout().indexOf("--accept-review"),
     );
-    expect(human.stdout()).toContain(
-      `storage-check 1 registry admin slot=${EXTERNAL_STORAGE_SLOT} expected=${EXTERNAL_EXPECTED_WORD} remediation=none execution-authority=none`,
-    );
     const storageMismatch = `storage-check-mismatch 1 registry admin status=drifted slot=${EXTERNAL_STORAGE_SLOT} expected=${EXTERNAL_EXPECTED_WORD} observed=${EXTERNAL_DRIFTED_WORD} remediation=none execution-authority=none`;
     expect(human.stdout()).toContain(storageMismatch);
+    expect(human.stdout().match(/^storage-check[^\n]* 1 registry admin /gm)).toHaveLength(1);
     expect(human.stdout().indexOf(storageMismatch)).toBeLessThan(
       human.stdout().indexOf("--accept-review"),
     );
@@ -734,6 +741,7 @@ describe("moesi apply and resume", () => {
         human.stdout().indexOf("--accept-review"),
       );
     }
+    expect(human.stdout().match(/^configuration[^\n]* 1 counter value /gm)).toHaveLength(1);
     expect(human.stdout().match(/^step /gm)).toHaveLength(1);
     expect(human.stdout()).toContain(" configure ");
     expect(runtimeState.submissions).toBe(0);
@@ -965,6 +973,33 @@ describe("moesi apply and resume", () => {
         reasons: [{ code: "onchain-call-scope-required" }],
       },
     });
+    expect(runtimeState.submissions).toBe(0);
+    expect(await store.get(artifact.plan.planId)).toBeUndefined();
+  });
+
+  it.each([
+    ["multicall3-sender-dependent", "--packing per-step"],
+    ["multicall3-value-unsupported", "--packing per-step"],
+    ["multicall3-unavailable", "--packing per-step"],
+    ["oaath_session_validation_failed", "Check the installed permission and signer"],
+  ])("explains how to resolve the %s review blocker", async (code, nextStep) => {
+    const artifact = await planArtifact();
+    const runtimeState = state({ blockedReason: code });
+    const store = new MemoryDeploymentRunStore();
+    const test = harness({
+      source: artifact.source,
+      store,
+      runtime: runtimeFactory(runtimeState),
+    });
+    expect(
+      await runCli(
+        applyArguments().filter((argument) => argument !== "--json"),
+        test.io,
+      ),
+    ).toBe(3);
+    expect(test.stdout()).toContain(`reason ${code}`);
+    expect(test.stdout()).toContain(nextStep);
+    expect(test.stdout()).not.toContain("--accept-review");
     expect(runtimeState.submissions).toBe(0);
     expect(await store.get(artifact.plan.planId)).toBeUndefined();
   });

@@ -26,6 +26,14 @@ This repository is an early pre-release rebuild. The current slice includes:
 
 Moesi core has no `@oaath/*` dependency or implementation.
 
+## Choose your entry point
+
+| Goal | Start with |
+| --- | --- |
+| Plan or verify in an application, or execute through an ordinary wallet | [The `moesi` package guide](packages/moesi/README.md) |
+| Execute a reviewed plan from an existing OAAth smart account | [The `@moesi/oaath` adapter guide](packages/oaath-adapter/README.md) |
+| Work with saved plans and deployment Runs from a terminal | [The `@moesi/cli` guide](packages/cli/README.md) |
+
 ## Start from this checkout
 
 Build this checkout with Bun 1.4.4, then run the Node-compatible CLI:
@@ -135,9 +143,9 @@ sender, resolved logical account identity, route, enforcement level, and
 structured block reasons. The accepted review is bound to `plan.planId`;
 changing the plan or provider requires a new review.
 
-The Cetane provider submits one ordinary EOA transaction per reviewed action. It
-blocks before signing when a plan requires a smart-account sender, a different
-EOA, or enforcement it cannot provide. Observation is read-only, validates the
+By default, the Cetane provider submits one ordinary EOA transaction per reviewed
+action. It blocks before signing when a plan requires a smart-account sender, a
+different EOA, or enforcement it cannot provide. Observation is read-only, validates the
 transaction against a canonical confirmed receipt, and never resubmits.
 `confirmations` is required so the caller explicitly chooses the provider's
 terminal receipt policy for the selected chains; a value of 1 is intentionally
