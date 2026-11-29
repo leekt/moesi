@@ -28,7 +28,7 @@ Moesi core has no `@oaath/*` dependency or implementation.
 
 ## Start from this checkout
 
-Build this checkout with Bun 1.4.2, then run the Node-compatible CLI:
+Build this checkout with Bun 1.4.4, then run the Node-compatible CLI:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -540,7 +540,7 @@ it is not an operating-system network sandbox.
 `bun run smoke:packed` exercises both public tarballs from clean consumers.
 Consumer installs reuse cached dependencies and may fetch missing npm registry
 metadata or packages. `bun run audit:prod` checks only the shipped dependency graph. Install with
-`bun install --frozen-lockfile --ignore-scripts`. Bun `1.4.2` manages the
+`bun install --frozen-lockfile --ignore-scripts`. Bun `1.4.4` manages the
 workspace, scripts, and package tarballs. Use `bun run test` for the existing
 Vitest suite. Workspace builds use Node `^22.18.0 || >=24.11.0`, matching the
 pinned build tool; the public packages retain and are exercised at their

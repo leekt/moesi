@@ -47,7 +47,7 @@ jobs:
       - name: Verify JavaScript toolchain
         run: |
           test "$(node --version)" = "v22.18.0"
-          test "$(bun --version)" = "1.4.2"
+          test "$(bun --version)" = "1.4.4"
 
       - name: Install frozen workspace
         run: bun install --frozen-lockfile --ignore-scripts
@@ -66,7 +66,7 @@ jobs:
       - name: Verify public package runtime floor
         run: |
           test "$(node --version)" = "v22.13.0"
-          test "$(bun --version)" = "1.4.2"
+          test "$(bun --version)" = "1.4.4"
 
       - name: Check packed consumers
         run: |
