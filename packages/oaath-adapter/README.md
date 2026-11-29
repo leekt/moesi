@@ -2,6 +2,17 @@
 
 The optional Moesi execution provider over the public OAAth SDK.
 
+Install this adapter alongside `moesi` and its exact SDK peer.
+
+```sh
+bun add moesi @moesi/oaath @oaath/sdk@0.3.0
+```
+
+Start with the [Moesi package guide](https://github.com/leekt/moesi/tree/main/packages/moesi)
+to create a plan. In this repository, `bun run examples:local minimal-oaath`
+runs [an installed-package example](https://github.com/leekt/moesi/tree/main/examples/minimal-oaath)
+against local Anvil.
+
 The invariant is one immutable plan and one accepted provider review bound to
 the selected owner or session authority. Session authorization is an explicit
 action before review. Review and prepare read SDK facts and estimate candidate
@@ -19,6 +30,32 @@ It never silently replaces one. Incompatible account requirements are rejected
 before consent. Every plan still has its own immutable execution review and Run.
 This selector-level permission can cover more calldata than the plan; the
 adapter independently submits only the exact reviewed calls.
+
+### Show owner approval progress
+
+With the pinned SDK's issuer flow, the authorization promise waits for the
+owner's decision. Use `onPending` to show the eight-character match code and
+expiry in Unix milliseconds. Clear the notice when authorization settles.
+
+```ts
+import { requestOAAthPlanPermission } from "@moesi/oaath";
+
+try {
+  await requestOAAthPlanPermission({
+    oaath,
+    plans: [plan],
+    onPending: ({ matchCode, expiresAt }) => showApprovalProgress({ matchCode, expiresAt }),
+  });
+} finally {
+  clearApprovalProgress();
+}
+```
+
+The notice also includes `requestId` for display correlation. It carries display
+metadata only. Wait for authorization to resolve before reviewing or applying
+the plan. Wallet approvals and Grant reuse do not send this notice. Deferred
+OAuth member-request redemption requires a compatible SDK peer that exposes
+that flow.
 
 Packing defaults to `"per-chain"`: all steps on a chain are reviewed together
 and sent once through `grant.sendCalls`. The default `perChainOperationLimit`
@@ -119,7 +156,8 @@ so a changed SDK identity invalidates review even when the logical name stays
 the same. Without an explicit binding, the manifest's logical ID must match
 the SDK's native ID.
 
-Here `chains` is plain SDK chain descriptors or `createViemChainPorts` output. Browser IndexedDB
+With SDK 0.3.0, `chains` accepts SDK chain descriptors or the output of
+`createViemChainPorts` from `@oaath/sdk/viem`. Browser IndexedDB
 persists the encrypted session before one wallet EIP-712 approval. A local viem
 wallet works too; outside a browser, supply an explicit origin and durable SDK
 stores. Session installation, signing, recovery and revocation remain SDK-owned.

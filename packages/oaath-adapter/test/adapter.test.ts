@@ -3,6 +3,7 @@ import type {
   OaathCallsReview,
   OaathOwnerCallsReview,
   OaathOwnerClient,
+  OaathRequestPermissionInput,
   OaathReviewCallsInput,
   OaathSendCallsInput,
 } from "@oaath/sdk";
@@ -130,7 +131,7 @@ function sdk() {
   };
   const connection = {
     resume: vi.fn(async () => (active ? grant : null)),
-    requestPermission: vi.fn(async () => {
+    requestPermission: vi.fn(async (_request: Readonly<OaathRequestPermissionInput>) => {
       active = true;
       return grant;
     }),
@@ -315,6 +316,58 @@ describe("public OAAth adapter contract", () => {
     });
     expect(s.connection.requestPermission).toHaveBeenCalledTimes(1);
     expect(s.grant.sendCalls).not.toHaveBeenCalled();
+  });
+
+  it("shows an issuer approval notice before settling and does not notify on reuse", async () => {
+    const s = sdk();
+    s.setActive(false);
+    const p = await plan();
+    const notice = { requestId: "request-1", matchCode: "Fixture1", expiresAt: 2_000_000 };
+    const onPending = vi.fn<(value: Readonly<typeof notice>) => void>();
+    s.connection.requestPermission.mockImplementationOnce(async (request) => {
+      await request.onPending?.(notice);
+      expect(onPending).toHaveBeenCalledOnce();
+      expect(s.grant.reviewCalls).not.toHaveBeenCalled();
+      s.setActive(true);
+      return s.grant;
+    });
+    const input = { oaath: s.oaath, plans: [p], onPending };
+    await expect(requestOAAthPlanPermission(input)).resolves.toMatchObject({ status: "requested" });
+    const [shown] = onPending.mock.calls[0] ?? [];
+    expect(shown).toEqual(notice);
+    expect(shown).not.toBe(notice);
+    expect(Object.isFrozen(shown)).toBe(true);
+    await expect(requestOAAthPlanPermission(input)).resolves.toMatchObject({ status: "reused" });
+    expect(onPending).toHaveBeenCalledOnce();
+    expect(s.grant.sendCalls).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid callback or issuer notice without presenting approval evidence", async () => {
+    const s = sdk();
+    s.setActive(false);
+    const p = await plan();
+    const getCallback = vi.fn();
+    const input = Object.defineProperty({ oaath: s.oaath, plans: [p] }, "onPending", {
+      get: getCallback,
+    });
+    await expect(requestOAAthPlanPermission(input)).rejects.toMatchObject({
+      code: "oaath_input_invalid",
+    });
+    expect(getCallback).not.toHaveBeenCalled();
+    expect(s.oaath.connect).not.toHaveBeenCalled();
+
+    const onPending = vi.fn();
+    s.connection.requestPermission.mockImplementationOnce(async (request) => {
+      await request.onPending?.({ requestId: "request-1", matchCode: "invalid", expiresAt: 1 });
+      return s.grant;
+    });
+    await expect(
+      requestOAAthPlanPermission({ oaath: s.oaath, plans: [p], onPending }),
+    ).rejects.toMatchObject({ code: "oaath_sdk_invalid" });
+    expect(onPending).not.toHaveBeenCalled();
+    expect(s.grant.reviewCalls).not.toHaveBeenCalled();
+    expect(s.grant.sendCalls).not.toHaveBeenCalled();
+    expect(s.connection.close).toHaveBeenCalledOnce();
   });
 
   it("unions heterogeneous plans deterministically and totals operations per chain", async () => {

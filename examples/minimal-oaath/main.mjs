@@ -4,7 +4,7 @@ import { createCetaneObservationAdapter } from "moesi/cetane";
 import { manifest } from "../shared/manifest.mjs";
 
 /** The application supplies a configured public OAAth SDK instance and a read-only viem client. */
-export async function run({ oaath, publicClient }) {
+export async function run({ oaath, publicClient, onPending }) {
   const chainId = publicClient.chain.id;
   const moesi = createMoesi({
     observer: createCetaneObservationAdapter({
@@ -14,7 +14,7 @@ export async function run({ oaath, publicClient }) {
   });
   const plan = await moesi.plan({ manifest, chains: [chainId] });
   // Consent is a separate explicit action. Provider review itself never authorizes or sends.
-  const authorization = await requestOAAthPlanPermission({ oaath, plans: [plan] });
+  const authorization = await requestOAAthPlanPermission({ oaath, plans: [plan], onPending });
   const provider = createOAAthExecutionProvider({ oaath });
   const executionReview = await moesi.reviewExecution({ plan, provider });
   if (executionReview.provider.status !== "supported") throw new Error("example_provider_blocked");

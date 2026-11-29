@@ -17,12 +17,15 @@ import {
   fail,
   field,
   fingerprint,
+  grantId,
   integer,
   method,
   OAAthAdapterError,
   operationLimit,
   optionalField,
   readReview,
+  record,
+  text,
 } from "./boundary.js";
 
 export interface OAAthPlanPermissionInput {
@@ -234,10 +237,31 @@ export async function reviewGrant(
 
 /** Explicit consent entry point. Never invoked by provider review, prepare, or observe. */
 export async function requestOAAthPlanPermission(
-  input: OAAthPlanPermissionInput & { readonly oaath: Oaath },
+  input: OAAthPlanPermissionInput & {
+    readonly oaath: Oaath;
+    /** Issuer approval progress only. Clear the display when the request settles. */
+    readonly onPending?: OaathRequestPermissionInput["onPending"];
+  },
 ): Promise<Readonly<{ status: "requested" | "reused"; grantReference: string }>> {
+  const onPending = optionalField(input, "onPending");
+  if (onPending !== undefined && typeof onPending !== "function")
+    return fail("oaath_input_invalid");
+  const notify: OaathRequestPermissionInput["onPending"] =
+    onPending === undefined
+      ? undefined
+      : async (notice) => {
+          const { requestId, matchCode, expiresAt } = record(capture(notice), [
+            "requestId",
+            "matchCode",
+            "expiresAt",
+          ]);
+          if (!grantId(requestId) || !text(matchCode, /^[A-Za-z0-9_-]{8}$/u) || !integer(expiresAt))
+            return fail("oaath_sdk_invalid");
+          await onPending(Object.freeze({ requestId, matchCode, expiresAt }));
+        };
   const parsed = permissionInput(input);
-  const { request } = parsed;
+  const request =
+    notify === undefined ? parsed.request : Object.freeze({ ...parsed.request, onPending: notify });
   const connection = await connectionFactory(field(input, "oaath") as Oaath)().catch(() =>
     fail("oaath_permission_failed"),
   );
