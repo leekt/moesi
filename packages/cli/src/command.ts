@@ -430,7 +430,7 @@ async function runApply(arguments_: ApplyArguments, io: CliIo): Promise<number> 
     io.stdout(
       arguments_.json
         ? renderRunJson(review, run, result, stoppedBy)
-        : renderRunHuman(review, run, result, stoppedBy),
+        : renderRunHuman(review, run, result, arguments_, stoppedBy),
     );
     if (stoppedBy !== null) return stoppedBy === "SIGINT" ? 130 : 143;
     return result.status === "converged" ? 0 : 3;
@@ -485,7 +485,7 @@ async function runResume(arguments_: ResumeArguments, io: CliIo): Promise<number
     io.stdout(
       arguments_.json
         ? renderRunJson(review, run, result, stoppedBy)
-        : renderRunHuman(review, run, result, stoppedBy),
+        : renderRunHuman(review, run, result, arguments_, stoppedBy),
     );
     if (stoppedBy !== null) return stoppedBy === "SIGINT" ? 130 : 143;
     return result.status === "converged" ? 0 : 3;

@@ -23,6 +23,22 @@ describe("safe actionable errors", () => {
     expect(output).not.toContain("raw credential-bearing body");
   });
 
+  it.each(["semanticChecks", "accountModules"])(
+    "shows the resource index and safe %s field before an unrecognized segment",
+    (field) => {
+      const path = `manifest.contracts[2].${field}`;
+      const error = new MoesiManifestError(
+        "invalid_resource",
+        `${path}.private-input`,
+        "raw detail",
+      );
+      const output = renderErrorHuman("invalid_resource", error);
+      expect(output).toContain(`Location: ${path}\n`);
+      expect(output).not.toContain("private-input");
+      expect(output).not.toContain("raw detail");
+    },
+  );
+
   it("gives a specific recovery for missing option values without echoing input", () => {
     expect(
       renderErrorHuman(

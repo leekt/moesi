@@ -241,7 +241,7 @@ function manifestLocation(error: unknown): string {
     const safe = ["manifest"];
     for (const segment of segments.slice(1)) {
       if (
-        !/^(?:version|contracts|kind|id|address|deployment|requiresRuntime|salt|entropy|initCode|value|expectedRuntimeCodeHash|configuration|checks|storageChecks|caller|readData|writeData|expectedResult|slot|expectedWord|sender|accountId|enforcement|calls|expiry|operationCount)(?:\[[0-9]{1,6}\])?$/.test(
+        !/^(?:version|contracts|kind|id|address|deployment|requiresRuntime|salt|entropy|initCode|value|expectedRuntimeCodeHash|configuration|checks|storageChecks|semanticChecks|accountModules|caller|readData|writeData|expectedResult|slot|expectedWord|sender|accountId|enforcement|calls|expiry|operationCount)(?:\[[0-9]{1,6}\])?$/.test(
           segment,
         )
       )

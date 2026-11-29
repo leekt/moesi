@@ -18,6 +18,14 @@ import { moduleEvidenceLines } from "./module-output.js";
 export const CLI_EXECUTION_REVIEW_VERSION = "moesi.cli-execution-review/v10" as const;
 export const CLI_RUN_RESULT_VERSION = "moesi.cli-run-result/v11" as const;
 
+type ObservationOptions = {
+  readonly chains: readonly { readonly chainId: number }[];
+  readonly peerChains: readonly { readonly chainId: number }[];
+} & (
+  | { readonly provider: "cetane"; readonly confirmations: number }
+  | { readonly provider: "oaath" }
+);
+
 export interface CliExecutionReview {
   readonly version: typeof CLI_EXECUTION_REVIEW_VERSION;
   readonly reviewId: `0x${string}`;
@@ -208,22 +216,13 @@ export function renderExecutionReviewHuman(
       ...moduleEvidenceLines(`${resource.chainId} ${resource.resourceId}`, resource.accountModules),
     );
     for (const check of resource.storageChecks) {
-      lines.push(
-        `storage-check ${resource.chainId} ${resource.resourceId} ${check.id}${check.kind === "word" ? "" : ` kind=${check.kind}`} slot=${check.slot} expected=${check.expectedWord} remediation=none execution-authority=none`,
-        formatStorageReviewEvidence(resource, check),
-      );
+      lines.push(formatStorageReviewEvidence(resource, check));
     }
     for (const check of resource.checks) {
-      lines.push(
-        `call-check ${resource.chainId} ${resource.resourceId} ${check.id}${check.kind === "call" ? "" : ` kind=${check.kind} target=${check.target}`} simulation-caller=${check.caller} readData=${check.readData} expected=${check.expectedResult} remediation=none execution-authority=none`,
-        formatCallReviewEvidence(resource, check),
-      );
+      lines.push(formatCallReviewEvidence(resource, check));
     }
     for (const configuration of resource.configuration) {
-      lines.push(
-        `configuration ${resource.chainId} ${resource.resourceId} ${configuration.id} simulation-caller=${configuration.caller} readData=${configuration.readData} expected=${configuration.expectedResult} remediation=write-action`,
-        formatConfigurationReviewEvidence(resource, configuration),
-      );
+      lines.push(formatConfigurationReviewEvidence(resource, configuration));
     }
   }
   for (const chain of review.provider.chains) {
@@ -270,7 +269,8 @@ function formatCallReviewEvidence(
   const boundary = "remediation=none execution-authority=none";
   const evidence = callCheckEvidence(resource, check.id);
   const label = evidence.kind === "drifted" ? "call-check-mismatch" : "call-check-observation";
-  return `${label} ${resource.chainId} ${resource.resourceId} ${check.id} status=${evidence.kind} ${detail} observed=${evidence.observed}${formatEvidenceReason(evidence)} ${boundary}`;
+  const kind = check.kind === "call" ? "" : ` kind=${check.kind} target=${check.target}`;
+  return `${label} ${resource.chainId} ${resource.resourceId} ${check.id} status=${evidence.kind}${kind} ${detail} observed=${evidence.observed}${formatEvidenceReason(evidence)} ${boundary}`;
 }
 
 function formatStorageReviewEvidence(
@@ -282,7 +282,8 @@ function formatStorageReviewEvidence(
   const evidence = storageCheckEvidence(resource, check.id);
   const label =
     evidence.kind === "drifted" ? "storage-check-mismatch" : "storage-check-observation";
-  return `${label} ${resource.chainId} ${resource.resourceId} ${check.id} status=${evidence.kind} ${detail} observed=${evidence.observed}${formatEvidenceReason(evidence)} ${boundary}`;
+  const kind = check.kind === "word" ? "" : ` kind=${check.kind}`;
+  return `${label} ${resource.chainId} ${resource.resourceId} ${check.id} status=${evidence.kind}${kind} ${detail} observed=${evidence.observed}${formatEvidenceReason(evidence)} ${boundary}`;
 }
 
 function formatConfigurationReviewEvidence(
@@ -308,6 +309,7 @@ export function renderRunHuman(
   review: CliExecutionReview,
   run: DeploymentRun,
   result: DeploymentRunResult,
+  options: ObservationOptions,
   stoppedBy: "SIGINT" | "SIGTERM" | null = null,
 ): string {
   const lines = [
@@ -323,7 +325,25 @@ export function renderRunHuman(
   } else {
     lines.push(
       "The deployment has not fully converged. Review the chain results and recovery steps below.",
+      "To inspect saved progress offline, replace the store placeholder with the original directory.",
+      `  moesi status --run ${result.runId} --store '<original-directory>'`,
     );
+    const failures = result.chains.flatMap(({ execution }) =>
+      execution.kind === "failed" ? [execution] : [],
+    );
+    if (
+      !failures.some(({ reason }) => reason === "submission-ambiguous") &&
+      failures.some(
+        ({ reason, operations }) =>
+          (reason === "execution-unresolved" || reason === "stop-requested") &&
+          operations.some(({ providerEvidence }) => providerEvidence === null),
+      )
+    ) {
+      lines.push(
+        "To check saved submissions without sending any transactions, fill in the original settings.",
+        `  ${observeCommand(result.runId, options)}`,
+      );
+    }
   }
   if (stoppedBy !== null) lines.push(`stopped-by ${stoppedBy}`);
   for (const chain of result.chains) {
@@ -337,7 +357,7 @@ export function renderRunHuman(
     }
     if (chain.status === "unreadable") {
       lines.push(
-        "Fresh verification could not read all required evidence. Check the RPC and use verify or resume; unreadable state does not prove drift.",
+        "Fresh verification could not read all required evidence. Check the RPC and run verify with the saved plan.",
       );
     }
     if (chain.execution.kind !== "not-required") {
@@ -381,6 +401,20 @@ export function renderRunHuman(
     }
   }
   return `${lines.join("\n")}\n`;
+}
+
+function observeCommand(runId: string, options: ObservationOptions): string {
+  const providerOptions =
+    options.provider === "cetane"
+      ? `--confirmations ${options.confirmations}`
+      : "--oaath-client '<original-module>'";
+  return [
+    `moesi resume --run ${runId} --observe-only --provider ${options.provider}`,
+    "--store '<original-directory>'",
+    providerOptions,
+    ...options.chains.map(({ chainId }) => `--chain '${chainId}=<original-rpc-url>'`),
+    ...options.peerChains.map(({ chainId }) => `--peer-chain '${chainId}=<original-rpc-url>'`),
+  ].join(" ");
 }
 
 export function renderRunJson(

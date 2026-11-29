@@ -19,6 +19,26 @@ const CREATE2_FACTORY_RUNTIME =
   "0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe03601600081602082378035828234f58015156039578182fd5b8082525050506014600cf3";
 
 describe("manifest text and stdin", () => {
+  it.each(["semanticChecks", "accountModules"])(
+    "reports invalid %s before RPC without echoing its value",
+    async (field) => {
+      const contract = JSON.parse(manifest()).contracts[0];
+      const fetcher = vi.fn(async () => {
+        throw new Error("unexpected_rpc");
+      });
+      const invalid = harness({
+        source: manifest({ contracts: [{ ...contract, [field]: "private-field-value" }] }),
+        fetch: fetcher,
+      });
+      expect(await runCli(planArguments(), invalid.io)).toBe(1);
+      expect(invalid.stderr()).toMatch(
+        new RegExp(`^Location: manifest\\..*\\.${field}$|^Location: manifest\\.${field}$`, "m"),
+      );
+      expect(invalid.stderr()).not.toContain("private-field-value");
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
   it("gives YAML stdin and JSON files the same exact plan", async () => {
     const json = harness();
     expect(await runCli(planArguments(["--json"]), json.io)).toBe(2);
