@@ -563,7 +563,7 @@ packed `moesi` tarball into a clean consumer and proves the public
 provider observation, fresh verification, and a zero-action converged replan
 without retaining a signer key.
 
-The source packages are versioned together as `0.15.4`, with package-specific
+The source packages are versioned together as `0.15.5`, with package-specific
 release notes in [the changelog](CHANGELOG.md). `0.15.0` is the first published
 release of this rebuild; registry `0.13.0` predates it, and `0.14.0` was never
 published. The OAAth

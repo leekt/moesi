@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.5
+
+The Moesi package guide helps adopters choose imports and plan a first
+deployment. The CLI points to invalid manifest fields, suggests recovery
+commands from saved run evidence, and explains OAAth authorization failures.
+Applications can show issuer approval progress through the OAAth adapter's
+optional `onPending` callback.
+
+Read-only `uint256-minimum` checks support balance floors. The resulting
+persisted artifact version changes are listed in the
+[core package changelog](packages/moesi/CHANGELOG.md#0155).
+
 ## 0.15.4
 
 All three public packages pin published `cetane@0.0.4`. Kernel 0.4.0 module
