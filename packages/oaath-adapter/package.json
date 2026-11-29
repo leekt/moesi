@@ -1,6 +1,6 @@
 {
   "name": "@moesi/oaath",
-  "version": "0.15.4",
+  "version": "0.15.5",
   "description": "Execute and recover reviewed Moesi plans through the public OAAth SDK.",
   "type": "module",
   "sideEffects": false,
