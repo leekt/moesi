@@ -212,9 +212,9 @@ second signal uses Node's default hard termination.
 Install `@moesi/oaath` and its exact `@oaath/sdk@0.3.0` peer in the CLI's
 application. This checkout uses the checksummed artifacts in `vendor/oaath`.
 The adapter is an optional CLI peer and is imported only when OAAth is selected.
-For session authorization, configure the SDK to return an approved Grant
-directly or reopen a retained Grant. This peer does not support the pending
-member-request workflow from newer SDK versions.
+For issuer-backed session authorization, `moesi authorize` waits for the owner
+to approve the Grant. It can also reopen a retained Grant. The SDK 0.3.0 peer
+completes the approval in that invocation and returns the approved Grant.
 
 Supply `--oaath-client ./client.mjs`, an explicit local JavaScript module with
 `export async function openOAAth()` returning the options for

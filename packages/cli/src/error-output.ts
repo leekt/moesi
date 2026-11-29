@@ -1,5 +1,6 @@
 import { MoesiManifestError } from "moesi";
 import { CliError } from "./errors.js";
+import { providerGuidance } from "./guidance.js";
 
 // Only fixed, reviewed copy crosses this boundary. Never render Error.message,
 // arbitrary property names, paths, URLs, or upstream diagnostics.
@@ -125,6 +126,7 @@ const ERROR_HELP: Readonly<Record<string, string>> = {
     "OAAth could not check the account's permission for this plan. Check its chain and bundler settings, then inspect the existing permission before retrying.",
   oaath_review_changed:
     "The OAAth permission changed during review. Check the current permission and obtain a fresh review before applying the plan.",
+  oaath_session_validation_failed: providerGuidance("oaath_session_validation_failed"),
   oaath_sender_incompatible:
     "The configured OAAth account does not match the required sender. Check the plan's sender type, account address and account ID.",
   oaath_permission_unavailable:

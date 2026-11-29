@@ -93,6 +93,8 @@ const PROVIDER_HELP: Readonly<Record<string, string>> = {
     "OAAth could not verify authority or estimate the complete operation. Check its chain and bundler settings, then review again.",
   oaath_review_changed:
     "The OAAth authority or submission policy changed. Obtain a fresh review before accepting execution.",
+  oaath_session_validation_failed:
+    "The session could not validate this operation. Check the installed permission and signer, then review again.",
   "sender-mismatch":
     "The signer differs from the plan's required sender. Supply the required signer and review again.",
   "observer-unavailable":

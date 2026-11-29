@@ -3,6 +3,7 @@ export const OAATH_AUTHORIZATION_ERROR_CODES = [
   "oaath_sdk_invalid",
   "oaath_review_unavailable",
   "oaath_review_changed",
+  "oaath_session_validation_failed",
   "oaath_sender_incompatible",
 ] as const;
 
