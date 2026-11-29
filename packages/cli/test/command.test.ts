@@ -648,6 +648,9 @@ describe("moesi CLI", () => {
     });
     const human = harness({ fetch: fetcher });
     expect(await runCli(arguments_, { ...human.io, writePlanFile })).toBe(1);
+    expect(human.stderr()).toMatch(
+      /^Could not read a pinned snapshot for chain 8453\. Planning stopped before saving the plan\./,
+    );
     expect(human.stderr()).toContain("MOESI_CLI_ERROR snapshot_unreadable chain=8453");
     expect(`${json.stderr()}${human.stderr()}`).not.toContain("credential-bearing block error");
     expect(`${json.stderr()}${human.stderr()}`).not.toContain("supersecret");

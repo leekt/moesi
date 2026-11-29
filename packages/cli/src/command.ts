@@ -253,7 +253,7 @@ export async function runCli(
     io.stderr(
       jsonOutput
         ? `${JSON.stringify({ version: "moesi.cli-error/v2", error: { code, ...(chainId === null ? {} : { chainId }), ...(cause ? { cause } : {}) } })}\n`
-        : `${renderErrorHuman(code, error).trimEnd()}${chainId === null ? "" : ` chain=${chainId}`}${formatObservationCause(cause)}\n`,
+        : `${renderErrorHuman(code, error, chainId).trimEnd()}${chainId === null ? "" : ` chain=${chainId}`}${formatObservationCause(cause)}\n`,
     );
     return 1;
   }
