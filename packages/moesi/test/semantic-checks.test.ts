@@ -322,4 +322,55 @@ describe("explicit desired semantic checks", () => {
       parseManifest(manifest()).manifestHash,
     );
   });
+
+  it.each(["external", "managed"] as const)(
+    "reports the input index of invalid or conflicting checks on the %s resource",
+    async (kind) => {
+      const rpc = observer();
+      const client = createMoesi({ observer: rpc });
+      const [valid] = manifest().contracts;
+      const proxy = checks.find((check) => check.kind === "erc1967-direct");
+      if (!valid || !proxy) throw new Error("semantic check fixture missing");
+      const base = {
+        id: "another-contract",
+        expectedRuntimeCodeHash: valid.expectedRuntimeCodeHash,
+        checks: [],
+        storageChecks: [],
+      };
+      const malformed: SemanticCheck = {
+        kind: "ownable-owner",
+        id: "invalid-owner",
+        caller,
+        expectedOwner: "0x",
+      };
+      for (const semanticChecks of [[malformed], [proxy, { ...proxy, id: "another-proxy" }]]) {
+        const resource: MoesiManifest["contracts"][number] =
+          kind === "external"
+            ? { ...base, kind, address: implementation, semanticChecks }
+            : {
+                ...base,
+                kind,
+                deployment: {
+                  kind: "create2-factory-v1",
+                  salt: zero,
+                  initCode: "0x6000",
+                  value: "0",
+                  requiresRuntime: [],
+                },
+                configuration: [],
+                semanticChecks,
+              };
+        await expect(
+          client.plan({
+            manifest: { version: "moesi.manifest/v8", contracts: [valid, resource] },
+            chains: [1],
+          }),
+        ).rejects.toMatchObject({
+          code: "invalid_resource",
+          path: "manifest.contracts[1].semanticChecks",
+        });
+      }
+      expect(rpc.captureSnapshot).not.toHaveBeenCalled();
+    },
+  );
 });
