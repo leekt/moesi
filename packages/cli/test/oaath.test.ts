@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { keccak256 } from "cetane/utils";
 import {
   createMoesi,
@@ -9,6 +12,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { type CliIo, runCli } from "../src/command.js";
 import { CliError } from "../src/errors.js";
+import { createCliOAAthRuntime } from "../src/oaath-runtime.js";
 import { createRpcObservationAdapter } from "../src/rpc.js";
 
 const hash = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as const;
@@ -32,9 +36,15 @@ const common = [
 ];
 const apply = ["apply", "--plan", "./plan.json", ...common];
 
-async function harness() {
+async function harness({
+  requiredAccount,
+  alreadyDeployed = false,
+}: {
+  requiredAccount?: string;
+  alreadyDeployed?: boolean;
+} = {}) {
   const state = {
-    deployed: false,
+    deployed: alreadyDeployed,
     finalized: false,
     route: `oaath-session-erc4337-bundler:${hash(8).slice(2)}`,
     blocked: false,
@@ -80,6 +90,15 @@ async function harness() {
               value: "0",
             },
             expectedRuntimeCodeHash: keccak256("0x6000"),
+            ...(requiredAccount
+              ? {
+                  sender: {
+                    kind: "smart-account" as const,
+                    accountId: requiredAccount,
+                    address: sender,
+                  },
+                }
+              : {}),
             checks: [],
             storageChecks: [],
             configuration: [],
@@ -188,6 +207,53 @@ async function harness() {
 }
 
 describe("explicit CLI OAAth selection", () => {
+  it("explains an incompatible OAAth sender before opening the SDK connection", async () => {
+    const h = await harness({ requiredAccount: "fixture-account" });
+    const directory = await mkdtemp(join(tmpdir(), "moesi-oaath-authorization-"));
+    try {
+      const module = join(directory, "client.mjs");
+      await writeFile(
+        module,
+        `export function openOAAth() {
+          return {
+            oaath: {
+              connect: async () => { throw new Error("unexpected SDK connection"); },
+              close: async () => {},
+            },
+            account: { address: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+            lane: { id: "deploy", nonceKey: 1n },
+          };
+        }`,
+      );
+      expect(
+        await runCli(
+          ["authorize", "--plan", "p.json", "--provider", "oaath", "--oaath-client", module],
+          { ...h.io, createOAAthRuntime: createCliOAAthRuntime },
+        ),
+      ).toBe(1);
+      expect(h.errors.join("")).toContain("oaath_sender_incompatible");
+      expect(h.errors.join("")).toContain("does not match the required sender");
+      expect(h.submit).not.toHaveBeenCalled();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("explains that a plan with no calls needs no authorization before loading the SDK", async () => {
+    const h = await harness({ alreadyDeployed: true });
+    expect(h.plan.steps).toHaveLength(0);
+    expect(
+      await runCli(
+        ["authorize", "--plan", "p.json", "--provider", "oaath", "--oaath-client", "client.mjs"],
+        h.io,
+      ),
+    ).toBe(1);
+    expect(h.errors.join("")).toContain("oaath_plan_has_no_calls");
+    expect(h.errors.join("")).toContain("This plan contains no deployment calls.");
+    expect(h.factory).not.toHaveBeenCalled();
+    expect(h.submit).not.toHaveBeenCalled();
+  });
+
   it("preserves permission failure when runtime cleanup also fails", async () => {
     const h = await harness();
     h.authorize.mockRejectedValue(new CliError("oaath_permission_failed", "private decision"));

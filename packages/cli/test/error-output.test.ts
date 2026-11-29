@@ -4,6 +4,12 @@ import { renderErrorHuman } from "../src/error-output.js";
 import { CliError } from "../src/errors.js";
 
 describe("safe actionable errors", () => {
+  it("describes the options the OAAth adapter accepts", () => {
+    const output = renderErrorHuman("oaath_client_invalid", {});
+    expect(output).toContain("{ oaath, account?, owner?, signer?, payer?, lane? }");
+    expect(output).not.toContain("sender?");
+  });
+
   it("identifies the manifest field while excluding arbitrary unknown keys and raw diagnostics", () => {
     const error = new MoesiManifestError(
       "unknown_field",
