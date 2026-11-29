@@ -41,7 +41,11 @@ import {
 } from "./inspection-output.js";
 import { moduleEvidenceLines } from "./module-output.js";
 import { type CliOAAthRuntimeFactory, createCliOAAthRuntime } from "./oaath-runtime.js";
-import { errorObservationCause, formatObservationCause } from "./observation-output.js";
+import {
+  errorObservationCause,
+  formatObservationCause,
+  snapshotErrorChainId,
+} from "./observation-output.js";
 import { renderParityHuman } from "./parity-output.js";
 import { writePlanFile } from "./plan-file.js";
 import { type CliFetch, createRpcObservationAdapter, type RpcChainBinding } from "./rpc.js";
@@ -244,11 +248,12 @@ export async function runCli(
     return exitCodeFor(plan);
   } catch (error) {
     const code = errorCode(error);
+    const chainId = snapshotErrorChainId(code, error);
     const cause = errorObservationCause(error);
     io.stderr(
       jsonOutput
-        ? `${JSON.stringify({ version: "moesi.cli-error/v2", error: { code, ...(cause ? { cause } : {}) } })}\n`
-        : `${renderErrorHuman(code, error).trimEnd()}${formatObservationCause(cause)}\n`,
+        ? `${JSON.stringify({ version: "moesi.cli-error/v2", error: { code, ...(chainId === null ? {} : { chainId }), ...(cause ? { cause } : {}) } })}\n`
+        : `${renderErrorHuman(code, error).trimEnd()}${chainId === null ? "" : ` chain=${chainId}`}${formatObservationCause(cause)}\n`,
     );
     return 1;
   }

@@ -509,16 +509,18 @@ export async function verifyPlanConvergence(input: {
   readonly observer: MoesiObservationAdapter;
   readonly plan: ReviewedPlan;
 }): Promise<MoesiVerificationResult> {
-  const chains: MoesiVerificationChainResult[] = [];
-  for (const { chainId } of input.plan.snapshots) {
-    const convergence = await verifyChainConvergence({
-      observer: input.observer,
-      plan: input.plan,
-      chainId,
-      ancestryAnchors: [],
-    });
-    chains.push({ chainId, ...convergence });
-  }
+  const chains = await readConcurrently(
+    input.plan.snapshots,
+    async ({ chainId }): Promise<MoesiVerificationChainResult> => {
+      const convergence = await verifyChainConvergence({
+        observer: input.observer,
+        plan: input.plan,
+        chainId,
+        ancestryAnchors: [],
+      });
+      return { chainId, ...convergence };
+    },
+  );
   const status = chains.some((chain) => chain.status === "unreadable")
     ? "unreadable"
     : chains.some((chain) => chain.status === "drifted")

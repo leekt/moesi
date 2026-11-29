@@ -174,7 +174,7 @@ const ERROR_HELP: Readonly<Record<string, string>> = {
   invalid_chain: "A chain ID is invalid. Check the chain bindings and recreate the plan if needed.",
   duplicate_chain: "A chain is listed more than once. Supply each chain ID once.",
   snapshot_unreadable:
-    "A chain snapshot could not be read. Check RPC connectivity, the declared chain ID, and support for pinned block reads, then retry.",
+    "A chain snapshot could not be read. Check RPC connectivity, the declared chain ID, and support for pinned block reads, then retry. You can plan independent chains separately.",
   invalid_snapshot:
     "Snapshot evidence is invalid. Check the RPC's block responses and create a fresh plan.",
   provider_review_failed:

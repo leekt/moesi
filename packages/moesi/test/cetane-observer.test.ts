@@ -522,7 +522,7 @@ describe("URL-only Cetane observation", () => {
     expect(healthy.requests.some(({ method }) => method === "eth_call")).toBe(false);
   });
 
-  it("pins the requested lag and captures later chains immediately before reading", async () => {
+  it("pins the requested lag", async () => {
     const rpc = await endpoint();
     const observer = createCetaneObserver({
       chains: { 1: { rpcUrls: [rpc.url], pin: { lagBlocks: 20 } } },
@@ -533,27 +533,160 @@ describe("URL-only Cetane observation", () => {
         .filter(({ method }) => method === "eth_getBlockByNumber")
         .map(({ params }) => params[0]),
     ).toEqual(["latest", "0x50"]);
-    const order: string[] = [];
-    const client = createMoesi({
-      observer: {
-        async captureSnapshot(id) {
-          order.push(`pin-${id}`);
-          return { blockNumber: "100", blockHash: HASH };
-        },
-        async readCode({ chainId }) {
-          order.push(`read-${chainId}`);
-          return "0x6000";
-        },
-        async readCall() {
-          return "0x";
-        },
-        async checkBlockAncestry() {
-          return true;
-        },
-      },
+  });
+
+  it("plans a healthy chain while another chain's snapshot is pending", async () => {
+    let releaseSnapshot!: () => void;
+    const pendingSnapshot = new Promise<void>((resolve) => {
+      releaseSnapshot = resolve;
     });
-    await client.plan({ chains: [1, 2], manifest: manifest() });
-    expect(order).toEqual(["pin-1", "read-1", "pin-2", "read-2"]);
+    const slow = await endpoint(async (request) => {
+      if (request.method === "eth_getBlockByNumber") await pendingSnapshot;
+      return standard(request);
+    });
+    const healthy = await endpoint((request) =>
+      request.method === "eth_chainId" ? "0x2" : standard(request),
+    );
+    const client = createMoesi({
+      observer: createCetaneObserver({
+        chains: { 1: { rpcUrls: [slow.url] }, 2: { rpcUrls: [healthy.url] } },
+        retry: { attempts: 1 },
+      }),
+    });
+    const planning = client.plan({ chains: [2, 1], manifest: manifest() });
+    try {
+      await vi.waitFor(() => {
+        expect(slow.requests.some(({ method }) => method === "eth_getBlockByNumber")).toBe(true);
+        expect(slow.requests.some(({ method }) => method === "eth_getCode")).toBe(false);
+        expect(healthy.requests.find(({ method }) => method === "eth_getCode")?.params).toEqual([
+          ADDRESS,
+          { blockHash: HASH, requireCanonical: true },
+        ]);
+      });
+    } finally {
+      releaseSnapshot();
+      await planning.catch(() => {});
+    }
+    const plan = await planning;
+    expect(plan.snapshots.map(({ chainId }) => chainId)).toEqual([1, 2]);
+    expect(plan.cells.map(({ chainId, status }) => [chainId, status.kind])).toEqual([
+      [1, "converged"],
+      [2, "converged"],
+    ]);
+  });
+
+  it("cancels a pending RPC when a required chain cannot be planned", async () => {
+    let acknowledgeSnapshot!: () => void;
+    const started = new Promise<void>((resolve) => {
+      acknowledgeSnapshot = resolve;
+    });
+    let cancelled = false;
+    const slow = await endpoint(async (request, response) => {
+      if (request.method === "eth_getBlockByNumber") {
+        await new Promise<void>((resolve) => {
+          response.once("close", () => {
+            cancelled = true;
+            resolve();
+          });
+          acknowledgeSnapshot();
+        });
+      }
+      return standard(request);
+    });
+    const unavailable = await endpoint(async (request) => {
+      if (request.method === "eth_chainId") return "0x2";
+      await started;
+      return { error: { code: -32000, message: "historical state unavailable" } };
+    });
+    const client = createMoesi({
+      observer: createCetaneObserver({
+        chains: { 1: { rpcUrls: [slow.url] }, 2: { rpcUrls: [unavailable.url] } },
+        retry: { attempts: 1 },
+      }),
+    });
+    await expect(client.plan({ chains: [1, 2], manifest: manifest() })).rejects.toMatchObject({
+      code: "snapshot_unreadable",
+      chainId: 2,
+      cause: { attempts: [{ category: "state-unavailable" }] },
+    });
+    await vi.waitFor(() => expect(cancelled).toBe(true));
+  });
+
+  it("verifies healthy chains during a stalled pin and retains explicit RPC failures", async () => {
+    let releaseSnapshot!: () => void;
+    const pendingSnapshot = new Promise<void>((resolve) => {
+      releaseSnapshot = resolve;
+    });
+    let failFirst = false;
+    let failSecond = false;
+    const unavailable = { error: { code: -32000, message: "historical state unavailable" } };
+    const first = await endpoint(async (request) => {
+      if (failFirst && request.method === "eth_getBlockByNumber") {
+        await pendingSnapshot;
+        return unavailable;
+      }
+      return standard(request);
+    });
+    const second = await endpoint((request) => {
+      if (request.method === "eth_chainId") return "0x2";
+      return failSecond && request.method === "eth_getBlockByNumber"
+        ? unavailable
+        : standard(request);
+    });
+    const client = createMoesi({
+      observer: createCetaneObserver({
+        chains: { 1: { rpcUrls: [first.url] }, 2: { rpcUrls: [second.url] } },
+        retry: { attempts: 1 },
+      }),
+    });
+    const request = { chains: [1, 2], manifest: manifest() };
+    const plan = await client.plan(request);
+    first.requests.length = 0;
+    second.requests.length = 0;
+    failFirst = true;
+    const verifying = client.verify({ plan });
+    try {
+      await vi.waitFor(() => {
+        expect(first.requests.some(({ method }) => method === "eth_getBlockByNumber")).toBe(true);
+        expect(second.requests.some(({ method }) => method === "eth_getCode")).toBe(true);
+      });
+    } finally {
+      releaseSnapshot();
+      await verifying.catch(() => {});
+    }
+    const snapshotFailure = {
+      status: "unreadable",
+      snapshot: null,
+      cells: [
+        {
+          status: {
+            kind: "unreadable",
+            reason: "snapshot-unreadable",
+            cause: { attempts: [{ category: "state-unavailable", endpoint: 0 }] },
+          },
+        },
+      ],
+    };
+    expect(await verifying).toMatchObject({
+      status: "unreadable",
+      chains: [
+        { chainId: 1, ...snapshotFailure },
+        { chainId: 2, status: "converged" },
+      ],
+    });
+    await expect(client.plan(request)).rejects.toMatchObject({
+      code: "snapshot_unreadable",
+      chainId: 1,
+      cause: { attempts: [{ category: "state-unavailable", endpoint: 0 }] },
+    });
+    failSecond = true;
+    expect(await client.verify({ plan })).toMatchObject({
+      status: "unreadable",
+      chains: [
+        { chainId: 1, ...snapshotFailure },
+        { chainId: 2, ...snapshotFailure },
+      ],
+    });
   });
 
   it("keeps safe causes on serialized plans, verification, and snapshot errors", async () => {
