@@ -1,5 +1,14 @@
 # moesi
 
+## 0.15.6
+
+### Patch Changes
+
+- Start independent chain observations together during planning and verification.
+  If planning cannot read a required snapshot, cancel outstanding reads and report
+  the affected chain. The CLI includes its chain ID in the error and exits before
+  saving an incomplete plan.
+
 ## 0.15.5
 
 ### Patch Changes

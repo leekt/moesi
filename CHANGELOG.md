@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.6
+
+Moesi starts independent chain observations together during planning and
+verification. If planning cannot read a required snapshot, the CLI identifies the
+affected chain and exits before saving a plan. Outstanding reads are cancelled.
+
 ## 0.15.5
 
 The Moesi package guide helps adopters choose imports and plan a first

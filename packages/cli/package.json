@@ -1,6 +1,6 @@
 {
   "name": "@moesi/cli",
-  "version": "0.15.5",
+  "version": "0.15.6",
   "description": "Deployment-focused command line interface for Moesi.",
   "type": "module",
   "sideEffects": false,
