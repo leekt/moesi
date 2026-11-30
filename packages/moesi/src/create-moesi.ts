@@ -16,7 +16,7 @@ import {
 import { deepFreeze } from "./internal.js";
 import { parseManifest } from "./manifest/parse.js";
 import type { MoesiManifest } from "./manifest/types.js";
-import { bindObservationSignal } from "./observation/signal.js";
+import { withObservationScope } from "./observation/signal.js";
 import type { MoesiObservationAdapter } from "./observation/types.js";
 import { type DeploymentRunStore, parseDeploymentRunStore } from "./persistence/store.js";
 import { createPlan } from "./planning/plan.js";
@@ -91,18 +91,16 @@ export function createMoesi(configuration: CreateMoesiConfiguration): MoesiClien
     },
     async plan(request) {
       const manifest = parseManifest(request.manifest);
-      return createPlan({
-        manifest,
-        chains: request.chains,
-        observer: bindObservationSignal(observer, request.signal),
-      });
+      return createPlan({ manifest, chains: request.chains, observer }, request.signal);
     },
     async verify(request) {
       const plan = parseReviewedPlan(request.plan);
-      return verifyPlanConvergence({
-        observer: bindObservationSignal(observer, request.signal),
-        plan,
-      });
+      return withObservationScope(
+        observer,
+        request.signal,
+        plan.snapshots.length,
+        (scopedObserver) => verifyPlanConvergence({ observer: scopedObserver, plan }),
+      );
     },
     async reviewExecution(request) {
       const plan = parseReviewedPlan(request.plan);

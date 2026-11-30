@@ -173,8 +173,6 @@ const ERROR_HELP: Readonly<Record<string, string>> = {
   invalid_chains: "Provide at least one unique positive chain ID.",
   invalid_chain: "A chain ID is invalid. Check the chain bindings and recreate the plan if needed.",
   duplicate_chain: "A chain is listed more than once. Supply each chain ID once.",
-  snapshot_unreadable:
-    "A chain snapshot could not be read. Check RPC connectivity, the declared chain ID, and support for pinned block reads, then retry.",
   invalid_snapshot:
     "Snapshot evidence is invalid. Check the RPC's block responses and create a fresh plan.",
   provider_review_failed:
@@ -213,10 +211,18 @@ const ERROR_HELP: Readonly<Record<string, string>> = {
     "Moesi could not complete the command. If execution may have started, inspect status with the original store before retrying.",
 };
 
-export function renderErrorHuman(code: string, error: unknown): string {
+export function renderErrorHuman(
+  code: string,
+  error: unknown,
+  chainId: number | null = null,
+): string {
   let help = Object.hasOwn(ERROR_HELP, code)
     ? ERROR_HELP[code]!
     : "Moesi could not complete the command. Check the structured error code and run moesi <command> --help.";
+  if (code === "snapshot_unreadable") {
+    const chain = chainId === null ? "a required chain" : `chain ${chainId}`;
+    help = `Could not read a pinned snapshot for ${chain}. Planning stopped before saving the plan. Check the RPC connection, declared chain ID, and support for pinned block reads. Create a separate plan to continue work on independent chains.`;
+  }
   if (code === "invalid_arguments") {
     try {
       if (error instanceof CliError) {

@@ -620,7 +620,7 @@ describe("standalone semantic verification", () => {
     expect(JSON.stringify(unreadable)).not.toContain("credential-bearing managed check failure");
   });
 
-  it("verifies every reviewed chain sequentially and returns one frozen plan-bound result", async () => {
+  it("verifies every reviewed chain at its own pin and returns one frozen plan-bound result", async () => {
     const plan = verificationPlan([10, 1]);
     const events: string[] = [];
     const observer: MoesiObservationAdapter = {
@@ -665,7 +665,14 @@ describe("standalone semantic verification", () => {
       kind: "satisfied",
       observedResult: EXPECTED_RESULT,
     });
-    expect(events).toEqual(["capture:1", "code:1", "call:1", "capture:10", "code:10", "call:10"]);
+    expect(events).toHaveLength(6);
+    for (const chain of [1, 10]) {
+      expect(events.filter((event) => event.endsWith(`:${chain}`))).toEqual([
+        `capture:${chain}`,
+        `code:${chain}`,
+        `call:${chain}`,
+      ]);
+    }
     expect(Object.isFrozen(result)).toBe(true);
     expect(Object.isFrozen(result.chains)).toBe(true);
     expect(Object.isFrozen(result.chains[0]?.snapshot)).toBe(true);

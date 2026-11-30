@@ -622,23 +622,40 @@ describe("moesi CLI", () => {
     ]);
   });
 
-  it("returns a structured snapshot error without raw provider diagnostics", async () => {
-    const test = harness({
-      fetch: rpc({ blockError: { code: -32000, message: "credential-bearing block error" } }),
-    });
-
-    expect(await runCli(planArguments(["--json"]), test.io)).toBe(1);
-    expect(JSON.parse(test.stderr())).toEqual({
+  it("identifies the failed chain without persisting a partial plan or exposing RPC details", async () => {
+    const failed = rpc({ blockError: { code: -32000, message: "credential-bearing block error" } });
+    const healthy = rpc({ rpcChainId: 1, code: "0x6000" });
+    const fetcher: CliFetch = (input, init) =>
+      (new URL(String(input)).hostname === "healthy-rpc.example" ? healthy : failed)(input, init);
+    const arguments_ = planArguments([
+      "--chain",
+      "1=https://healthy-rpc.example",
+      "--out",
+      "plan.json",
+    ]);
+    const writePlanFile = vi.fn(async () => {});
+    const json = harness({ fetch: fetcher });
+    expect(await runCli([...arguments_, "--json"], { ...json.io, writePlanFile })).toBe(1);
+    expect(JSON.parse(json.stderr())).toEqual({
       version: "moesi.cli-error/v2",
       error: {
         code: "snapshot_unreadable",
+        chainId: 8453,
         cause: {
           attempts: [{ endpoint: 0, category: "rpc-error", rpcCode: -32000, httpStatus: null }],
         },
       },
     });
-    expect(test.stderr()).not.toContain("credential-bearing block error");
-    expect(test.stderr()).not.toContain("supersecret");
+    const human = harness({ fetch: fetcher });
+    expect(await runCli(arguments_, { ...human.io, writePlanFile })).toBe(1);
+    expect(human.stderr()).toMatch(
+      /^Could not read a pinned snapshot for chain 8453\. Planning stopped before saving the plan\./,
+    );
+    expect(human.stderr()).toContain("MOESI_CLI_ERROR snapshot_unreadable chain=8453");
+    expect(`${json.stderr()}${human.stderr()}`).not.toContain("credential-bearing block error");
+    expect(`${json.stderr()}${human.stderr()}`).not.toContain("supersecret");
+    expect(`${json.stdout()}${human.stdout()}`).toBe("");
+    expect(writePlanFile).not.toHaveBeenCalled();
   });
 
   it("rejects an RPC bound to a different chain before observation", async () => {

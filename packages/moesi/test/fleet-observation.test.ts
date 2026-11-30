@@ -287,6 +287,42 @@ describe("durable fleet observations", () => {
     expect(result.record.snapshot).toEqual(previous.record.snapshot);
     expect(JSON.stringify(result)).not.toContain("secret");
   });
+  it("commits a healthy chain while another chain's RPC is pending", async () => {
+    const store = new MemoryFleetObservationStore();
+    const before = await scan(store);
+    const requested = barrier();
+    const blocked = barrier();
+    const attempts = [
+      { endpoint: 0, category: "timeout" as const, rpcCode: null, httpStatus: null },
+    ];
+    const source = observer({
+      async captureSnapshot(chainId) {
+        if (chainId === 1) {
+          requested.release();
+          await blocked.wait;
+          throw new MoesiObservationError("observation_failed", { attempts });
+        }
+        return { blockNumber: "10", blockHash: testHash("b") };
+      },
+    });
+    const slow = scan(store, { observer: source });
+    try {
+      await requested.wait;
+      const healthyKey = { ...key, chainId: 2 };
+      const healthy = await scan(store, { chainId: 2, observer: source });
+      expect(healthy.outcome).toBe("committed");
+      expect(await loadFleetObservation(store, healthyKey)).toEqual(healthy.record);
+      expect(healthy.record.state).toBe("complete");
+      expect((await loadFleetObservation(store, key))?.state).toBe("pending");
+    } finally {
+      blocked.release();
+    }
+    const { record } = await slow;
+    expect(record.state).toBe("failed");
+    expect(record.failure).toMatchObject({ code: "observation_failed", cause: { attempts } });
+    expect(record.snapshot).toEqual(before.record.snapshot);
+    expect(await loadFleetObservation(store, key)).toEqual(record);
+  });
   it("isolates malformed persisted rows and chain failures", async () => {
     const { path, store } = await database();
     await scan(store);

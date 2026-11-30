@@ -33,7 +33,8 @@ timeouts, bounded retries, and exact block-hash reads. Rate-limited endpoints
 cool down for 500 ms, doubling per retry up to five seconds, while another
 endpoint remains available for failover. Human output shows `rpc-attempts` for
 unreadable evidence. JSON retains `cause.attempts` with endpoint indexes,
-categories, HTTP statuses, and RPC codes.
+categories, HTTP statuses, and RPC codes. Snapshot errors identify the affected
+chain in human output and in the JSON error's `chainId` field.
 
 Error JSON uses `moesi.cli-error/v2`. Runtime-close failures are secondary
 warnings on stderr (`moesi.cli-warning/v1`, code `runtime_cleanup_failed` with

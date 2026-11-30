@@ -15,7 +15,8 @@ import {
 import { captureChainSnapshot, observeCall, observeRuntimeCode } from "../observation/observe.js";
 import { readConcurrently } from "../observation/parallel.js";
 import { configurationReadiness, observeConfigurationPeers } from "../observation/peers.js";
-import type { ChainSnapshot, MoesiObservationAdapter } from "../observation/types.js";
+import { withObservationScope } from "../observation/signal.js";
+import type { MoesiObservationAdapter } from "../observation/types.js";
 import { compileConfigurationSteps } from "./configuration.js";
 import { deriveActionableMissingManagedResourceIds } from "./prerequisites.js";
 import {
@@ -43,8 +44,18 @@ export interface CreatePlanInput {
   readonly observer: MoesiObservationAdapter;
 }
 
-export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> {
+export async function createPlan(
+  input: CreatePlanInput,
+  signal?: AbortSignal,
+): Promise<ReviewedPlan> {
   const chains = parseChains(input.chains);
+  return withObservationScope(input.observer, signal, chains.length, (observer) =>
+    planSelectedChains({ manifest: input.manifest, chains, observer }),
+  );
+}
+
+async function planSelectedChains(input: CreatePlanInput): Promise<ReviewedPlan> {
+  const { chains } = input;
   for (const resource of input.manifest.contracts) {
     const bound = resourceChainBinding(resource);
     const foreign = chains.find((chainId) => bound !== null && chainId !== bound);
@@ -56,18 +67,13 @@ export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> 
       );
     }
   }
-  const snapshots: ChainSnapshot[] = [];
   const peers = await observeConfigurationPeers(
     input.observer,
     requiredConfigurationPeers(input.manifest),
   );
-  const cells: ResourceCell[] = [];
-  const capabilities: DeploymentCapability[] = [];
-  const steps: DeploymentStep[] = [];
-  for (const chainId of chains) {
+  const plannedChains = await readConcurrently(chains, async (chainId) => {
     const snapshot = await captureChainSnapshot(input.observer, chainId);
-    snapshots.push(snapshot);
-    const chainCells = await readConcurrently(
+    const cells = await readConcurrently(
       input.manifest.contracts,
       async (resource): Promise<ResourceCell> => {
         const address = deriveResourceAddress(resource);
@@ -286,10 +292,10 @@ export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> 
         }
       },
     );
-    cells.push(...chainCells);
+    const steps: DeploymentStep[] = [];
     // Reduce in manifest order so completion timing never changes executable call order.
     for (const [index, resource] of input.manifest.contracts.entries()) {
-      const cell = chainCells[index]!;
+      const cell = cells[index]!;
       steps.push(...compileModuleRemovals(resource, cell));
       if (resource.kind === "managed" && cell.status.kind === "drift")
         steps.push(...compileConfigurationSteps(resource, cell));
@@ -300,10 +306,11 @@ export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> 
         .filter((resource) => resource.kind === "managed")
         .map(({ id }) => id),
     );
-    const missingManagedCells = chainCells.filter(
+    const missingManagedCells = cells.filter(
       ({ resourceId, status }) => status.kind === "missing" && managedResourceIds.has(resourceId),
     );
-    if (missingManagedCells.length === 0) continue;
+    const capabilities: DeploymentCapability[] = [];
+    if (missingManagedCells.length === 0) return { snapshot, cells, capabilities, steps };
 
     const resourcesById = new Map(
       input.manifest.contracts.map((resource) => [resource.id, resource] as const),
@@ -318,7 +325,6 @@ export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> 
         return [spec.kind, spec] as const;
       }),
     );
-    const chainCapabilities: DeploymentCapability[] = [];
     for (const canonical of [...missingCapabilitySpecs.values()].sort((left, right) =>
       compareDeploymentCapabilityKinds(left.kind, right.kind),
     )) {
@@ -350,13 +356,12 @@ export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> 
         expectedRuntimeCodeHash: canonical.expectedRuntimeCodeHash,
         status: capabilityStatus,
       };
-      chainCapabilities.push(capability);
       capabilities.push(capability);
     }
     const actionableResourceIds = deriveActionableMissingManagedResourceIds({
       contracts: input.manifest.contracts,
-      cells: chainCells,
-      capabilities: chainCapabilities,
+      cells,
+      capabilities,
     });
     const deploymentSteps: DeploymentStep[] = [];
     const configurationSteps: DeploymentStep[] = [];
@@ -384,22 +389,24 @@ export async function createPlan(input: CreatePlanInput): Promise<ReviewedPlan> 
         sender,
         enforcement,
       });
-      const cell = chainCells.find((cell) => cell.resourceId === resource.id)!;
+      const cell = cells.find((cell) => cell.resourceId === resource.id)!;
       configurationSteps.push(...compileConfigurationSteps(resource, cell));
     }
     steps.push(...deploymentSteps, ...configurationSteps);
-  }
+    return { snapshot, cells, capabilities, steps };
+  });
 
+  // A reviewed plan still covers every selected chain, in the original canonical order.
   return reviewPlan({
     manifest: {
       version: input.manifest.version,
       contracts: input.manifest.contracts,
     },
-    snapshots,
+    snapshots: plannedChains.map(({ snapshot }) => snapshot),
     peers,
-    capabilities,
-    cells,
-    steps,
+    capabilities: plannedChains.flatMap(({ capabilities }) => capabilities),
+    cells: plannedChains.flatMap(({ cells }) => cells),
+    steps: plannedChains.flatMap(({ steps }) => steps),
   });
 }
 
