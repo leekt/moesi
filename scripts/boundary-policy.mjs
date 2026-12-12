@@ -107,7 +107,13 @@ async function checkWorkspace(root) {
     fail("boundary_workspace_layout_invalid");
   for (const [name, version] of Object.entries(workspace.overrides ?? {})) {
     if (typeof version !== "string") fail("boundary_workspace_layout_invalid");
-    await checkTarball(root, ".", name, version);
+    if (name.startsWith("@oaath/")) {
+      await checkTarball(root, ".", name, version);
+      continue;
+    }
+    // Exact registry pins only. Paths, aliases, and ranges cannot retarget a source.
+    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(name) || !/^\d+\.\d+\.\d+$/.test(version))
+      fail("boundary_tarball_path_forbidden");
   }
   return workspace;
 }
