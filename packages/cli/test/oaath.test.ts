@@ -12,7 +12,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { type CliIo, runCli } from "../src/command.js";
 import { CliError } from "../src/errors.js";
-import { createCliOAAthRuntime } from "../src/oaath-runtime.js";
+import { type CliOAAthPermission, createCliOAAthRuntime } from "../src/oaath-runtime.js";
 import { createRpcObservationAdapter } from "../src/rpc.js";
 
 const hash = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as const;
@@ -165,10 +165,12 @@ async function harness({
       };
     },
   };
-  const authorize = vi.fn(async () => ({
-    status: "requested" as const,
-    grantReference: hash(8).slice(2),
-  }));
+  const authorize = vi.fn(
+    async (): Promise<CliOAAthPermission> => ({
+      status: "requested",
+      grantReference: hash(8).slice(2),
+    }),
+  );
   const close = vi.fn(async () => {});
   const factory_ = vi.fn(async () => ({ provider, authorize, close }));
   const store = new MemoryDeploymentRunStore();
@@ -459,6 +461,54 @@ describe("explicit CLI OAAth selection", () => {
     expect(h.errors).toEqual([]);
   });
 
+  it("reports a pending member approval and how to redeem it", async () => {
+    const h = await harness();
+    const pending = {
+      status: "pending" as const,
+      requestId: "par-1",
+      expiresAt: 1_700_000_000,
+    };
+    h.authorize.mockResolvedValueOnce(pending);
+    expect(
+      await runCli(
+        ["authorize", "--plan", "p.json", "--provider", "oaath", "--oaath-client", "client.mjs"],
+        h.io,
+      ),
+    ).toBe(3);
+    const text = h.output.join("");
+    expect(text).toContain("OAAth permission pending");
+    expect(text).toContain("request-id par-1");
+    expect(text).toContain("expires-at 1700000000");
+    expect(text).toContain("run this same authorize command again to redeem it");
+    expect(text).not.toContain("grant-reference");
+    expect(h.submit).not.toHaveBeenCalled();
+
+    h.authorize.mockResolvedValueOnce(pending);
+    expect(
+      await runCli(
+        [
+          "authorize",
+          "--plan",
+          "p.json",
+          "--provider",
+          "oaath",
+          "--oaath-client",
+          "client.mjs",
+          "--json",
+        ],
+        h.io,
+      ),
+    ).toBe(3);
+    expect(JSON.parse(h.output.at(-1) ?? "")).toEqual({
+      version: "moesi.cli-permission/v3",
+      packing: "per-chain",
+      providerId: "oaath",
+      planId: h.plan.planId,
+      ...pending,
+    });
+    expect(h.output.at(-1)).not.toContain("grantReference");
+  });
+
   it("only the authorize command requests permission and closes its client", async () => {
     const h = await harness();
     expect(
@@ -480,7 +530,7 @@ describe("explicit CLI OAAth selection", () => {
     expect(h.close).toHaveBeenCalledTimes(1);
     expect(h.submit).not.toHaveBeenCalled();
     expect(JSON.parse(h.output[0] ?? "")).toMatchObject({
-      version: "moesi.cli-permission/v2",
+      version: "moesi.cli-permission/v3",
       providerId: "oaath",
       planId: h.plan.planId,
       status: "requested",

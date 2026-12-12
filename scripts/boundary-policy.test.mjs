@@ -454,6 +454,26 @@ test("standalone packed/onchain entrypoints scrub inherited environments", async
   }
 });
 
+test("allows an exact registry pin and rejects path or range overrides", async () =>
+  fixture(async ({ root, put }) => {
+    await put("package.json", {
+      private: true,
+      workspaces: ["packages/*"],
+      overrides: { ws: "8.23.2" },
+    });
+    await checkOaathBoundary(root);
+    for (const version of ["file:vendor/ws.tgz", ">=8.23.0", "npm:ws@8.23.2"]) {
+      await put("package.json", {
+        private: true,
+        workspaces: ["packages/*"],
+        overrides: { ws: version },
+      });
+      await assert.rejects(checkOaathBoundary(root), {
+        message: "boundary_tarball_path_forbidden",
+      });
+    }
+  }));
+
 test("rejects a local Cetane override now that the dependency is released", async () =>
   fixture(async ({ root, put }) => {
     await put("package.json", {

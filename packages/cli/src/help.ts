@@ -49,7 +49,8 @@ const DETAILS: Record<CliCommand, string> = {
   --oaath-client runs your module's openOAAth() factory returning { oaath, ...providerOptions }.
   Use the same --packing for authorize and apply. No deployment calls are submitted.
   Owner-only clients need no session permission; use apply to review owner execution.
-  Exit 0: requested or reused. Exit 1: unavailable or invalid permission request.`,
+  A pending member request exits 3 with its request id. Approve it, then run the same command to redeem it.
+  Exit 0: requested or reused. Exit 3: waiting for the account root. Exit 1: unavailable or invalid.`,
   apply: `First run: review only. No run is created and no deployment operation is submitted.
   Read the calls, sender, signer, enforcement, fallback, and blockers, then repeat
   the command with --accept-review <reviewId> to execute that exact decision.

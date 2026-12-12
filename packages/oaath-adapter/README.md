@@ -53,9 +53,32 @@ try {
 
 The notice also includes `requestId` for display correlation. It carries display
 metadata only. Wait for authorization to resolve before reviewing or applying
-the plan. Wallet approvals and Grant reuse do not send this notice. Deferred
-OAuth member-request redemption requires a compatible SDK peer that exposes
-that flow.
+the plan. Wallet approvals and Grant reuse do not send this notice.
+
+### Pending member approval
+
+OAAth 0.3.11+ can resolve `requestPermission` to
+`{ state: "pending", requestId, expiresAt }` while the account root has not
+approved. `expiresAt` is Unix seconds. `requestOAAthPlanPermission` returns
+`{ status: "pending", requestId, expiresAt }` and does not read a Grant.
+The next call uses `connection.redeemPending()` when the client exposes it:
+the same pending result while the root has not approved, or the Grant once
+they have. That call does not start another authorization. A Grant adopted
+this way has `status: "requested"`; a Grant already held by `resume()` has
+`status: "reused"`.
+
+```ts
+const permission = await requestOAAthPlanPermission({ oaath, plans: [plan] });
+if (permission.status === "pending") {
+  showOwnerApproval({ requestId: permission.requestId, expiresAt: permission.expiresAt });
+  // After the account root approves, call requestOAAthPlanPermission again.
+}
+```
+
+Review and apply still require an adopted Grant. The pinned development SDK is
+`@oaath/sdk@0.3.0`, which settles approval inside `requestPermission` and has
+no `redeemPending`. The pending result is handled when the supplied client
+returns it.
 
 Packing defaults to `"per-chain"`: all steps on a chain are reviewed together
 and sent once through `grant.sendCalls`. The default `perChainOperationLimit`

@@ -342,6 +342,71 @@ describe("public OAAth adapter contract", () => {
     expect(s.grant.sendCalls).not.toHaveBeenCalled();
   });
 
+  it("returns a pending member request and redeems it without a second authorization", async () => {
+    const s = sdk();
+    s.setActive(false);
+    const p = await plan();
+    const pending = { state: "pending" as const, requestId: "par-1", expiresAt: 1_700_000_000 };
+    s.connection.requestPermission.mockImplementationOnce(async () => pending as never);
+    const redeemPending = vi
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({ ...s.grant, state: "active" });
+    Object.assign(s.connection, { redeemPending });
+
+    await expect(requestOAAthPlanPermission({ oaath: s.oaath, plans: [p] })).resolves.toEqual({
+      status: "pending",
+      requestId: "par-1",
+      expiresAt: 1_700_000_000,
+    });
+    expect(s.connection.requestPermission).toHaveBeenCalledTimes(1);
+    expect(s.grant.reviewCalls).not.toHaveBeenCalled();
+
+    await expect(requestOAAthPlanPermission({ oaath: s.oaath, plans: [p] })).resolves.toEqual({
+      status: "pending",
+      requestId: "par-1",
+      expiresAt: 1_700_000_000,
+    });
+    expect(s.connection.requestPermission).toHaveBeenCalledTimes(1);
+    expect(redeemPending).toHaveBeenCalledTimes(2);
+
+    await expect(requestOAAthPlanPermission({ oaath: s.oaath, plans: [p] })).resolves.toMatchObject(
+      { status: "requested" },
+    );
+    expect(s.connection.requestPermission).toHaveBeenCalledTimes(1);
+    expect(redeemPending).toHaveBeenCalledTimes(3);
+    expect(s.grant.reviewCalls).toHaveBeenCalled();
+    expect(s.grant.sendCalls).not.toHaveBeenCalled();
+    expect(s.connection.close).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects a malformed pending permission without reviewing or retaining its fields", async () => {
+    const s = sdk();
+    s.setActive(false);
+    const p = await plan();
+    s.connection.requestPermission.mockImplementationOnce(
+      async () =>
+        ({
+          state: "pending",
+          requestId: "par-1",
+          expiresAt: 1_700_000_000,
+          code: "secret-authorization-code",
+        }) as never,
+    );
+    let caught: unknown;
+    try {
+      await requestOAAthPlanPermission({ oaath: s.oaath, plans: [p] });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ code: "oaath_sdk_invalid" });
+    expect(JSON.stringify(caught)).not.toContain("secret-authorization-code");
+    expect(s.grant.reviewCalls).not.toHaveBeenCalled();
+    expect(s.grant.sendCalls).not.toHaveBeenCalled();
+    expect(s.connection.close).toHaveBeenCalledOnce();
+  });
+
   it("rejects an invalid callback or issuer notice without presenting approval evidence", async () => {
     const s = sdk();
     s.setActive(false);
