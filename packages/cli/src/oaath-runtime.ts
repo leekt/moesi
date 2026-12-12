@@ -3,10 +3,16 @@ import { pathToFileURL } from "node:url";
 import type { ExecutionPacking, MoesiExecutionProvider, ReviewedPlan } from "moesi";
 import { CliError, OAATH_AUTHORIZATION_ERROR_CODES } from "./errors.js";
 
-export interface CliOAAthPermission {
-  readonly status: "requested" | "reused";
-  readonly grantReference: string;
-}
+export type CliOAAthPermission =
+  | {
+      readonly status: "requested" | "reused";
+      readonly grantReference: string;
+    }
+  | {
+      readonly status: "pending";
+      readonly requestId: string;
+      readonly expiresAt: number;
+    };
 export interface CliOAAthRuntime {
   readonly provider: MoesiExecutionProvider;
   readonly authorize: (

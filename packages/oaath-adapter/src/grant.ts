@@ -18,6 +18,7 @@ import {
   field,
   fingerprint,
   grantId,
+  ID,
   integer,
   method,
   OAAthAdapterError,
@@ -130,13 +131,54 @@ export function grantPort(value: unknown): GrantPort {
     getOperation: method<OaathGrantHandle["getOperation"]>(value, "getOperation"),
   });
 }
+
+/** Present only on an OAAth 0.3.11+ OAuth connection. Absent on the pinned 0.3.0 client. */
+function optionalMethod<T extends (...args: never[]) => unknown>(
+  value: unknown,
+  key: string,
+): T | undefined {
+  if (!value || typeof value !== "object") return fail("oaath_sdk_invalid");
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  if (!descriptor) return undefined;
+  if (!("value" in descriptor) || typeof descriptor.value !== "function")
+    return fail("oaath_sdk_invalid");
+  return descriptor.value.bind(value) as T;
+}
+
+/**
+ * `{ state: "pending", requestId, expiresAt }` is a member request waiting for
+ * the account root. `expiresAt` is Unix seconds. An active Grant may also carry
+ * `state` and is not this result.
+ */
+function readPendingPermission(
+  value: unknown,
+): Readonly<{ requestId: string; expiresAt: number }> | undefined {
+  if (!value || typeof value !== "object") return fail("oaath_sdk_invalid");
+  const state = Object.getOwnPropertyDescriptor(value, "state");
+  if (!state || !("value" in state)) return undefined;
+  if (state.value !== "pending") return undefined;
+  const body = record(capture(value), ["state", "requestId", "expiresAt"]);
+  if (!text(body.requestId, ID) || !integer(body.expiresAt, 1)) return fail("oaath_sdk_invalid");
+  return Object.freeze({ requestId: body.requestId, expiresAt: body.expiresAt });
+}
+
+function pendingPermission(pending: Readonly<{ requestId: string; expiresAt: number }>) {
+  return Object.freeze({
+    status: "pending" as const,
+    requestId: pending.requestId,
+    expiresAt: pending.expiresAt,
+  });
+}
+
 export function connectionFactory(oaath: Oaath) {
   const connect = method<Oaath["connect"]>(oaath, "connect");
   return async () => {
     const value = await connect();
+    const redeemPending = optionalMethod<() => Promise<unknown>>(value, "redeemPending");
     return Object.freeze({
       resume: method<OaathConnection["resume"]>(value, "resume"),
       requestPermission: method<OaathConnection["requestPermission"]>(value, "requestPermission"),
+      ...(redeemPending ? { redeemPending } : {}),
       close: method<OaathConnection["close"]>(value, "close"),
     });
   };
@@ -235,6 +277,10 @@ export async function reviewGrant(
   };
 }
 
+export type OAAthPlanPermission =
+  | Readonly<{ status: "requested" | "reused"; grantReference: string }>
+  | Readonly<{ status: "pending"; requestId: string; expiresAt: number }>;
+
 /** Explicit consent entry point. Never invoked by provider review, prepare, or observe. */
 export async function requestOAAthPlanPermission(
   input: OAAthPlanPermissionInput & {
@@ -242,7 +288,7 @@ export async function requestOAAthPlanPermission(
     /** Issuer approval progress only. Clear the display when the request settles. */
     readonly onPending?: OaathRequestPermissionInput["onPending"];
   },
-): Promise<Readonly<{ status: "requested" | "reused"; grantReference: string }>> {
+): Promise<OAAthPlanPermission> {
   const onPending = optionalField(input, "onPending");
   if (onPending !== undefined && typeof onPending !== "function")
     return fail("oaath_input_invalid");
@@ -267,7 +313,27 @@ export async function requestOAAthPlanPermission(
   );
   try {
     const existing = await connection.resume();
-    const grant = grantPort(existing ?? (await connection.requestPermission(request)));
+    let adopted: unknown;
+    if (existing !== null) {
+      const pending = readPendingPermission(existing);
+      if (pending) return pendingPermission(pending);
+      adopted = existing;
+    } else {
+      // Redeem a journaled member request before starting another authorization.
+      // A second requestPermission fails while one request is still pending.
+      const redeemed = connection.redeemPending ? await connection.redeemPending() : null;
+      if (redeemed !== null) {
+        const pending = readPendingPermission(redeemed);
+        if (pending) return pendingPermission(pending);
+        adopted = redeemed;
+      } else {
+        const requested: unknown = await connection.requestPermission(request);
+        const pending = readPendingPermission(requested);
+        if (pending) return pendingPermission(pending);
+        adopted = requested;
+      }
+    }
+    const grant = grantPort(adopted);
     let grantReference: string | undefined;
     for (const plan of parsed.plans) {
       if (plan.requirements.length === 0) continue;

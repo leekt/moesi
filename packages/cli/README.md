@@ -78,7 +78,7 @@ provider diagnostics are not printed.
 | plan | Converged | Changes planned | Blocked, partial, or pending plan |
 | check-parity | Declarations match | Declarations differ | Unreadable evidence |
 | inspect | Valid artifact, any disposition | — | — |
-| authorize | Permission requested or reused | — | — |
+| authorize | Permission requested or reused | — | Waiting for the account root; run authorize again to redeem |
 | apply | Converged | Provider review requires acceptance | Blocked or incomplete |
 | resume | Converged | — | Incomplete; inspect recovery evidence |
 | status | Saved run read, any execution state | — | — |
@@ -214,9 +214,19 @@ second signal uses Node's default hard termination.
 Install `@moesi/oaath` and its exact `@oaath/sdk@0.3.0` peer in the CLI's
 application. This checkout uses the checksummed artifacts in `vendor/oaath`.
 The adapter is an optional CLI peer and is imported only when OAAth is selected.
-For issuer-backed session authorization, `moesi authorize` waits for the owner
-to approve the Grant. It can also reopen a retained Grant. The SDK 0.3.0 peer
-completes the approval in that invocation and returns the approved Grant.
+For issuer-backed session authorization, `moesi authorize` requests one
+permission for the saved plan and reuses a retained Grant when the client
+already has one. The pinned `@oaath/sdk@0.3.0` peer completes that approval in
+the same invocation.
+
+An OAAth 0.3.11+ member client can return
+`{ state: "pending", requestId, expiresAt }` until the account root approves.
+Authorize then exits 3 and prints the request id and the expiry in Unix seconds.
+It does not review or submit. After the root approves, run the same `authorize`
+command again, including the same `--packing`. That invocation redeems the
+journaled request through `redeemPending()` and does not start a second
+authorization. The pinned 0.3.0 SDK has no `redeemPending` method; this checkout
+handles the pending result when the supplied client exposes it.
 
 Supply `--oaath-client ./client.mjs`, an explicit local JavaScript module with
 `export async function openOAAth()` returning the options for
@@ -284,9 +294,11 @@ review shows packing, signer, call count and operation count per chain.
 
 The current JSON versions are `moesi.cli-execution-review/v10`,
 `moesi.cli-run-result/v11`, `moesi.cli-status/v3` and
-`moesi.cli-permission/v2`. Reviews expose operation membership and results/status
-use `operations` with `operationId` and ordered `stepIds`. Authorization output
-includes packing. Recreate old review IDs and durable artifacts.
+`moesi.cli-permission/v3`. A pending authorization has `status`, `requestId`
+and `expiresAt` instead of `grantReference`. Reviews expose operation membership,
+and results and status use `operations` with `operationId` and ordered `stepIds`.
+Authorization output includes packing. Recreate old review IDs and durable
+artifacts.
 
 Moesi checks the full ordered call batch independently from deployment
 convergence. A batch has one durable reference; pending or uncertain evidence

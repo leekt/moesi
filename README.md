@@ -183,6 +183,11 @@ const result = await moesi.apply({ plan, provider, executionReview }).wait();
 
 The adapter compiles one all-chain permission request, reuses covered authority,
 and exposes the SDK's actual session signer, route and onchain enforcement.
+A member client on OAAth 0.3.11+ may return
+`{ status: "pending", requestId, expiresAt }` until the account root approves.
+Call `requestOAAthPlanPermission` again after that approval; it redeems the
+journaled request and does not start another one. Review still requires the
+adopted Grant.
 Changed authority invalidates the accepted review. Recovery observes retained
 SDK operation IDs; Moesi independently verifies their exact calls and deployment
 postconditions. The [CLI](packages/cli/README.md#oaath-execution) supports explicit OAAth selection

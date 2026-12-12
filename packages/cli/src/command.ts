@@ -40,7 +40,11 @@ import {
   renderPlanArtifact,
 } from "./inspection-output.js";
 import { moduleEvidenceLines } from "./module-output.js";
-import { type CliOAAthRuntimeFactory, createCliOAAthRuntime } from "./oaath-runtime.js";
+import {
+  type CliOAAthPermission,
+  type CliOAAthRuntimeFactory,
+  createCliOAAthRuntime,
+} from "./oaath-runtime.js";
 import {
   errorObservationCause,
   formatObservationCause,
@@ -347,6 +351,20 @@ async function runVerify(arguments_: VerifyArguments, io: CliIo): Promise<number
   return verificationExitCode(result);
 }
 
+const CLI_PERMISSION_VERSION = "moesi.cli-permission/v3" as const;
+
+function renderAuthorizeHuman(planId: string, permission: CliOAAthPermission): string {
+  if (permission.status === "pending") {
+    return (
+      `OAAth permission pending\nplan ${planId}\n` +
+      `request-id ${permission.requestId}\nexpires-at ${permission.expiresAt}\n` +
+      "The account root has not approved this permission. Approve it, then run this same authorize command again to redeem it.\n" +
+      "execution not-started\n"
+    );
+  }
+  return `OAAth permission ${permission.status}\nplan ${planId}\ngrant-reference ${permission.grantReference}\nexecution not-started\n`;
+}
+
 async function runAuthorize(arguments_: AuthorizeArguments, io: CliIo): Promise<number> {
   const plan = await readPlanArtifact(arguments_.planPath, io);
   if (plan.steps.length === 0)
@@ -356,10 +374,10 @@ async function runAuthorize(arguments_: AuthorizeArguments, io: CliIo): Promise<
     const permission = await runtime.authorize(plan, arguments_.packing);
     io.stdout(
       arguments_.json
-        ? `${JSON.stringify({ version: "moesi.cli-permission/v2", packing: arguments_.packing, providerId: "oaath", planId: plan.planId, ...permission })}\n`
-        : `OAAth permission ${permission.status}\nplan ${plan.planId}\ngrant-reference ${permission.grantReference}\nexecution not-started\n`,
+        ? `${JSON.stringify({ version: CLI_PERMISSION_VERSION, packing: arguments_.packing, providerId: "oaath", planId: plan.planId, ...permission })}\n`
+        : renderAuthorizeHuman(plan.planId, permission),
     );
-    return 0;
+    return permission.status === "pending" ? 3 : 0;
   } finally {
     await closeExecutionRuntime(runtime, io, arguments_.json);
   }
