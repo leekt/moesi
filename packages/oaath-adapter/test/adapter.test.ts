@@ -14,7 +14,7 @@ import {
   type ManifestSender,
   type PlanEnforcement,
 } from "moesi";
-import { createWalletClient, custom, keccak256 } from "viem";
+import { keccak256 } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import {
   compileOAAthPlanPermission,
@@ -298,9 +298,9 @@ describe("public OAAth adapter contract", () => {
       chainScope: "all",
       expiresIn: 1800,
       perChainOperationLimit: 1,
-      permissions: [{ calls: [{ target: factory, selectors: ["0xabababab"], valueLimit: "0" }] }],
+      calls: [{ target: factory, selectors: ["0xabababab"], valueLimit: "0" }],
     });
-    expect(Object.isFrozen(request.permissions[0]?.calls)).toBe(true);
+    expect(Object.isFrozen(request.calls)).toBe(true);
     expect(() => compileOAAthPlanPermission({ plans: [{} as never] })).toThrow();
   });
 
@@ -315,30 +315,6 @@ describe("public OAAth adapter contract", () => {
       status: "reused",
     });
     expect(s.connection.requestPermission).toHaveBeenCalledTimes(1);
-    expect(s.grant.sendCalls).not.toHaveBeenCalled();
-  });
-
-  it("shows an issuer approval notice before settling and does not notify on reuse", async () => {
-    const s = sdk();
-    s.setActive(false);
-    const p = await plan();
-    const notice = { requestId: "request-1", matchCode: "Fixture1", expiresAt: 2_000_000 };
-    const onPending = vi.fn<(value: Readonly<typeof notice>) => void>();
-    s.connection.requestPermission.mockImplementationOnce(async (request) => {
-      await request.onPending?.(notice);
-      expect(onPending).toHaveBeenCalledOnce();
-      expect(s.grant.reviewCalls).not.toHaveBeenCalled();
-      s.setActive(true);
-      return s.grant;
-    });
-    const input = { oaath: s.oaath, plans: [p], onPending };
-    await expect(requestOAAthPlanPermission(input)).resolves.toMatchObject({ status: "requested" });
-    const [shown] = onPending.mock.calls[0] ?? [];
-    expect(shown).toEqual(notice);
-    expect(shown).not.toBe(notice);
-    expect(Object.isFrozen(shown)).toBe(true);
-    await expect(requestOAAthPlanPermission(input)).resolves.toMatchObject({ status: "reused" });
-    expect(onPending).toHaveBeenCalledOnce();
     expect(s.grant.sendCalls).not.toHaveBeenCalled();
   });
 
@@ -407,39 +383,33 @@ describe("public OAAth adapter contract", () => {
     expect(s.connection.close).toHaveBeenCalledOnce();
   });
 
-  it("rejects an invalid callback or issuer notice without presenting approval evidence", async () => {
+  it("stops after root rejection without opening another request or sending", async () => {
     const s = sdk();
     s.setActive(false);
-    const p = await plan();
-    const getCallback = vi.fn();
-    const input = Object.defineProperty({ oaath: s.oaath, plans: [p] }, "onPending", {
-      get: getCallback,
-    });
+    const input = { oaath: s.oaath, plans: [await plan()] };
+    const pending = { state: "pending", requestId: "par-2", expiresAt: 1_700_000_000 };
+    s.connection.requestPermission.mockResolvedValueOnce(pending as never);
+    const redeemPending = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce({ code: "oaath_client_permission_rejected" });
+    Object.assign(s.connection, { redeemPending });
+    await expect(requestOAAthPlanPermission(input)).resolves.toMatchObject({ status: "pending" });
     await expect(requestOAAthPlanPermission(input)).rejects.toMatchObject({
-      code: "oaath_input_invalid",
+      code: "oaath_permission_failed",
     });
-    expect(getCallback).not.toHaveBeenCalled();
-    expect(s.oaath.connect).not.toHaveBeenCalled();
-
-    const onPending = vi.fn();
-    s.connection.requestPermission.mockImplementationOnce(async (request) => {
-      await request.onPending?.({ requestId: "request-1", matchCode: "invalid", expiresAt: 1 });
-      return s.grant;
-    });
-    await expect(
-      requestOAAthPlanPermission({ oaath: s.oaath, plans: [p], onPending }),
-    ).rejects.toMatchObject({ code: "oaath_sdk_invalid" });
-    expect(onPending).not.toHaveBeenCalled();
+    expect(s.connection.requestPermission).toHaveBeenCalledOnce();
+    expect(redeemPending).toHaveBeenCalledTimes(2);
     expect(s.grant.reviewCalls).not.toHaveBeenCalled();
     expect(s.grant.sendCalls).not.toHaveBeenCalled();
-    expect(s.connection.close).toHaveBeenCalledOnce();
+    expect(s.connection.close).toHaveBeenCalledTimes(2);
   });
 
   it("unions heterogeneous plans deterministically and totals operations per chain", async () => {
     const plans = [await plan([1, 2]), await plan([2], undefined, 2)];
     const request = compileOAAthPlanPermission({ plans });
     expect(request.perChainOperationLimit).toBe(2);
-    expect(request.permissions[0]?.calls).toEqual([
+    expect(request.calls).toEqual([
       { target: factory, selectors: ["0x00000000"], valueLimit: "0" },
       { target: factory, selectors: ["0xabababab"], valueLimit: "0" },
     ]);
@@ -968,14 +938,10 @@ async function submitted() {
 function ownerSdk() {
   const session = sdk();
   const wallet = {
-    ...createWalletClient({
-      account: address,
-      transport: custom({
-        request: async () => {
-          throw new Error("unexpected wallet request");
-        },
-      }),
-    }),
+    account: { address, type: "json-rpc" },
+    request: async () => {
+      throw new Error("unexpected wallet request");
+    },
     signMessage: vi.fn(async () => hash),
   };
   const facts: Omit<OaathOwnerCallsReview, "chainId" | "calls"> = {

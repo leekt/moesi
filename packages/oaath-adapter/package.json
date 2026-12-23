@@ -53,11 +53,11 @@
     "typescript": "7.0.2",
     "vitest": "4.1.0",
     "moesi": "workspace:*",
-    "@oaath/sdk": "file:../../vendor/oaath/oaath-sdk-0.3.0.tgz",
+    "@oaath/sdk": "file:../../vendor/oaath/oaath-sdk-0.4.0.tgz",
     "viem": "2.55.8"
   },
   "peerDependencies": {
     "moesi": "workspace:>=0.15.3 <1.0.0",
-    "@oaath/sdk": "0.3.0"
+    "@oaath/sdk": "0.4.0"
   }
 }

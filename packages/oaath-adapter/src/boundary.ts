@@ -222,6 +222,7 @@ export function readReview(
 
 /** Operations one chain may validate; a windowed limit is conservatively its per-window count. */
 export function operationLimit(fact: Readonly<OaathCallsReview & { signer: "session" }>): number {
+  if (fact.perChainOperationLimit === null) return fail("oaath_sdk_invalid");
   return fact.perChainOperationLimit.count;
 }
 

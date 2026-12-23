@@ -2,6 +2,8 @@ import type {
   Oaath,
   OaathConnection,
   OaathGrantHandle,
+  OaathOAuthClient,
+  OaathOAuthConnection,
   OaathRequestPermissionInput,
 } from "@oaath/sdk";
 import {
@@ -17,7 +19,6 @@ import {
   fail,
   field,
   fingerprint,
-  grantId,
   ID,
   integer,
   method,
@@ -104,17 +105,13 @@ function permissionInput(input: OAAthPlanPermissionInput) {
         if (!existing || BigInt(call.value) > BigInt(existing.valueLimit))
           union.set(key, { target: call.target, selectors: [selector], valueLimit: call.value });
       }
-  if (union.size > 64) return fail("oaath_input_invalid");
+  if (union.size === 0 || union.size > 64) return fail("oaath_input_invalid");
   const request = capture({
     chainScope: "all",
-    permissions: [
-      {
-        calls: [...union].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, call]) => call),
-      },
-    ],
+    calls: [...union].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, call]) => call),
     expiresIn,
     perChainOperationLimit,
-  }) as Readonly<OaathRequestPermissionInput>;
+  } satisfies OaathRequestPermissionInput) as Readonly<OaathRequestPermissionInput>;
   return { plans, account, packing: packing as ExecutionPacking, counts, request };
 }
 export function compileOAAthPlanPermission(
@@ -132,7 +129,7 @@ export function grantPort(value: unknown): GrantPort {
   });
 }
 
-/** Present only on an OAAth 0.3.11+ OAuth connection. Absent on the pinned 0.3.0 client. */
+/** Only OAuth connections can redeem a journaled member request. */
 function optionalMethod<T extends (...args: never[]) => unknown>(
   value: unknown,
   key: string,
@@ -170,14 +167,19 @@ function pendingPermission(pending: Readonly<{ requestId: string; expiresAt: num
   });
 }
 
-export function connectionFactory(oaath: Oaath) {
-  const connect = method<Oaath["connect"]>(oaath, "connect");
+export function connectionFactory(oaath: Oaath | OaathOAuthClient) {
+  const connect = method<Oaath["connect"] | OaathOAuthClient["connect"]>(oaath, "connect");
   return async () => {
     const value = await connect();
-    const redeemPending = optionalMethod<() => Promise<unknown>>(value, "redeemPending");
+    const redeemPending = optionalMethod<OaathOAuthConnection["redeemPending"]>(
+      value,
+      "redeemPending",
+    );
     return Object.freeze({
       resume: method<OaathConnection["resume"]>(value, "resume"),
-      requestPermission: method<OaathConnection["requestPermission"]>(value, "requestPermission"),
+      requestPermission: method<
+        OaathConnection["requestPermission"] | OaathOAuthConnection["requestPermission"]
+      >(value, "requestPermission"),
       ...(redeemPending ? { redeemPending } : {}),
       close: method<OaathConnection["close"]>(value, "close"),
     });
@@ -283,34 +285,12 @@ export type OAAthPlanPermission =
 
 /** Explicit consent entry point. Never invoked by provider review, prepare, or observe. */
 export async function requestOAAthPlanPermission(
-  input: OAAthPlanPermissionInput & {
-    readonly oaath: Oaath;
-    /** Issuer approval progress only. Clear the display when the request settles. */
-    readonly onPending?: OaathRequestPermissionInput["onPending"];
-  },
+  input: OAAthPlanPermissionInput & { readonly oaath: Oaath | OaathOAuthClient },
 ): Promise<OAAthPlanPermission> {
-  const onPending = optionalField(input, "onPending");
-  if (onPending !== undefined && typeof onPending !== "function")
-    return fail("oaath_input_invalid");
-  const notify: OaathRequestPermissionInput["onPending"] =
-    onPending === undefined
-      ? undefined
-      : async (notice) => {
-          const { requestId, matchCode, expiresAt } = record(capture(notice), [
-            "requestId",
-            "matchCode",
-            "expiresAt",
-          ]);
-          if (!grantId(requestId) || !text(matchCode, /^[A-Za-z0-9_-]{8}$/u) || !integer(expiresAt))
-            return fail("oaath_sdk_invalid");
-          await onPending(Object.freeze({ requestId, matchCode, expiresAt }));
-        };
   const parsed = permissionInput(input);
-  const request =
-    notify === undefined ? parsed.request : Object.freeze({ ...parsed.request, onPending: notify });
-  const connection = await connectionFactory(field(input, "oaath") as Oaath)().catch(() =>
-    fail("oaath_permission_failed"),
-  );
+  const connection = await connectionFactory(
+    field(input, "oaath") as Oaath | OaathOAuthClient,
+  )().catch(() => fail("oaath_permission_failed"));
   try {
     const existing = await connection.resume();
     let adopted: unknown;
@@ -327,7 +307,7 @@ export async function requestOAAthPlanPermission(
         if (pending) return pendingPermission(pending);
         adopted = redeemed;
       } else {
-        const requested: unknown = await connection.requestPermission(request);
+        const requested: unknown = await connection.requestPermission(parsed.request);
         const pending = readPendingPermission(requested);
         if (pending) return pendingPermission(pending);
         adopted = requested;

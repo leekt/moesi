@@ -1,13 +1,10 @@
 {
   "repository": "https://github.com/leekt/oaath",
-  "commit": "4996c27ef3e5249e6ca64a72f5f97ad034bc7e53",
-  "upstreamBase": "4996c27ef3e5249e6ca64a72f5f97ad034bc7e53",
-  "command": "npm pack @oaath/protocol@0.3.0 @oaath/sdk@0.3.0 @oaath/server@0.3.0 @oaath/testing@0.3.0",
+  "command": "npm pack @oaath/protocol@0.4.0 @oaath/sdk@0.4.0 @oaath/testing@0.4.0",
   "sha256": {
-    "oaath-protocol-0.3.0.tgz": "d9ff2ba60532a3c705df36210582056e5e12f59bc9572b984a54be79da16e824",
-    "oaath-sdk-0.3.0.tgz": "11d8b268f8d9636c98e06fd4eedd5312be8a81c951bc8ad8082b530ab90400f3",
-    "oaath-server-0.3.0.tgz": "6cdc1c0f51d1033f23842c4e278255dffcbf60d1ddfd62329cba8972e07742eb",
-    "oaath-testing-0.3.0.tgz": "5ca2d6536e432da1c3d6b4f9c5dc4a2619be53bfbdd48cc4882fedcf69c55d88"
+    "oaath-protocol-0.4.0.tgz": "aec78031b170d76d299c01def615d43e3cc5381aa8290b80d5a5b36c4b744e07",
+    "oaath-sdk-0.4.0.tgz": "1fa22fb161f8766005e43d830723453e741884174d7d003a5cde7ee25166d1ca",
+    "oaath-testing-0.4.0.tgz": "690dcf95163957e4e1653e49d44ca9cf63bcb6f0f614ae53bceff590fce76ae6"
   },
-  "version": "moesi.oaath-provenance/v1"
+  "version": "moesi.oaath-provenance/v2"
 }

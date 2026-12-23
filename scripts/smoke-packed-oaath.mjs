@@ -41,7 +41,7 @@ try {
   };
   const overrides = {};
   const provenance = JSON.parse(await readFile(join(root, "vendor/oaath/provenance.json"), "utf8"));
-  if (provenance.version !== "moesi.oaath-provenance/v1")
+  if (provenance.version !== "moesi.oaath-provenance/v2")
     throw new Error("unsupported_oaath_provenance_version");
   for (const [name, expected] of Object.entries(provenance.sha256)) {
     const source = join(root, "vendor/oaath", name);
@@ -89,7 +89,6 @@ try {
     "@moesi/cli",
     "@oaath/protocol",
     "@oaath/sdk",
-    "@oaath/server",
     "@oaath/testing",
   ])
     installed.set(
@@ -122,7 +121,7 @@ try {
   await copyFile(join(root, "scripts/fixtures/oaath-consumer.mjs"), join(consumer, "index.mjs"));
   await writeFile(
     join(consumer, "surface.ts"),
-    `import { createOAAth, type Oaath, type OaathOwnerClient, type OaathWalletOptions } from "@oaath/sdk";
+    `import { createOAAth, type Oaath, type OaathConnectedEoaPayer, type OaathOAuthClient, type OaathOwnerClient, type OaathWalletOptions } from "@oaath/sdk";
 import { createWalletClient, http, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { compileCheckedBeaconProxy, type CheckedBeaconProxyInput, type CompiledCheckedBeaconProxy, type MoesiExecutionProvider, type ReviewedPlan, type SemanticCheck, type ReviewedExecution, compileExecutionOperations, type ExecutionPacking } from "moesi";
@@ -131,17 +130,17 @@ import { createOAAthExecutionProvider, compileOAAthPlanPermission, requestOAAthP
 import { createCetaneObserver, type CreateCetaneObserverInput } from "moesi/cetane";
 export function observe(input: CreateCetaneObserverInput) { return createCetaneObserver(input); }
 export function packing(plan: ReviewedPlan, review: ReviewedExecution) { const p: ExecutionPacking = review.packing; return compileExecutionOperations(plan, p); }
-export function compose(oaath: Oaath): MoesiExecutionProvider { return createOAAthExecutionProvider({ oaath }); }
+export function compose(oaath: Oaath | OaathOAuthClient): MoesiExecutionProvider { return createOAAthExecutionProvider({ oaath }); }
 export function composeLocal(chains: OaathWalletOptions["chains"], address: Address, url: string): MoesiExecutionProvider {
   const owner = createWalletClient({ account: privateKeyToAccount(generatePrivateKey()), transport: http(url) });
   const oaath = createOAAth({ account: address, approvals: { kind: "wallet", owner }, chains, origin: "https://consumer.example" });
   return createOAAthExecutionProvider({ oaath, account: { address }, owner, signer: "session" });
 }
-export function composeOwner(oaath: OaathOwnerClient, address: Address, url: string): MoesiExecutionProvider {
+export function composeOwner(oaath: OaathOwnerClient, address: Address, url: string, payer: OaathConnectedEoaPayer): MoesiExecutionProvider {
   const owner = createWalletClient({ account: privateKeyToAccount(generatePrivateKey()), transport: http(url) });
-  return createOAAthExecutionProvider({ oaath, account: { address }, owner, signer: "auto", payer: { kind: "connected-eoa", wallet: owner } });
+  return createOAAthExecutionProvider({ oaath, account: { address }, owner, signer: "auto", payer });
 }
-export function authorize(oaath: Oaath, plans: readonly ReviewedPlan[], address: Address) { const account = { address, accountId: "fleet" } as const; compileOAAthPlanPermission({ plans, account }); return requestOAAthPlanPermission({ oaath, plans, account }); }
+export function authorize(oaath: Oaath | OaathOAuthClient, plans: readonly ReviewedPlan[], address: Address) { const account = { address, accountId: "fleet" } as const; compileOAAthPlanPermission({ plans, account }); return requestOAAthPlanPermission({ oaath, plans, account }); }
 export function resolve(manifest: MoesiManifest): ResolvedMoesiManifest { return parseManifest(manifest); }
 export function discover(client: MoesiClient, request: MoesiDiscoverRequest): Promise<MoesiDiscoveryResult> { return client.discover(request); }
 export function beacon(input: CheckedBeaconProxyInput): CompiledCheckedBeaconProxy { return compileCheckedBeaconProxy(input); }

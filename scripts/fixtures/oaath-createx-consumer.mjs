@@ -50,15 +50,11 @@ try {
     chainScope: "all",
     expiresIn: 1800,
     perChainOperationLimit: 2,
-    permissions: [
+    calls: [
       {
-        calls: [
-          {
-            target: CREATEX_FACTORY_V1_ADDRESS,
-            selectors: ["0x26307668", "0x9c36a286"],
-            valueLimit: "0",
-          },
-        ],
+        target: CREATEX_FACTORY_V1_ADDRESS,
+        selectors: ["0x26307668", "0x9c36a286"],
+        valueLimit: "0",
       },
     ],
   });

@@ -211,22 +211,20 @@ second signal uses Node's default hard termination.
 
 ## OAAth execution
 
-Install `@moesi/oaath` and its exact `@oaath/sdk@0.3.0` peer in the CLI's
+Install `@moesi/oaath` and its exact `@oaath/sdk@0.4.0` peer in the CLI's
 application. This checkout uses the checksummed artifacts in `vendor/oaath`.
 The adapter is an optional CLI peer and is imported only when OAAth is selected.
 For issuer-backed session authorization, `moesi authorize` requests one
 permission for the saved plan and reuses a retained Grant when the client
-already has one. The pinned `@oaath/sdk@0.3.0` peer completes that approval in
-the same invocation.
+already has one.
 
-An OAAth 0.3.11+ member client can return
+An OAuth member client can return
 `{ state: "pending", requestId, expiresAt }` until the account root approves.
 Authorize then exits 3 and prints the request id and the expiry in Unix seconds.
 It does not review or submit. After the root approves, run the same `authorize`
 command again, including the same `--packing`. That invocation redeems the
 journaled request through `redeemPending()` and does not start a second
-authorization. The pinned 0.3.0 SDK has no `redeemPending` method; this checkout
-handles the pending result when the supplied client exposes it.
+authorization. Rejection ends that attempt without requesting new approval.
 
 Supply `--oaath-client ./client.mjs`, an explicit local JavaScript module with
 `export async function openOAAth()` returning the options for

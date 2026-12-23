@@ -62,7 +62,7 @@
         "cetane": "0.0.4",
       },
       "devDependencies": {
-        "@oaath/sdk": "file:../../vendor/oaath/oaath-sdk-0.3.0.tgz",
+        "@oaath/sdk": "file:../../vendor/oaath/oaath-sdk-0.4.0.tgz",
         "@types/node": "22.13.0",
         "moesi": "workspace:*",
         "tsdown": "0.22.7",
@@ -71,16 +71,15 @@
         "vitest": "4.1.0",
       },
       "peerDependencies": {
-        "@oaath/sdk": "0.3.0",
+        "@oaath/sdk": "0.4.0",
         "moesi": "workspace:>=0.15.3 <1.0.0",
       },
     },
   },
   "overrides": {
-    "@oaath/protocol": "file:vendor/oaath/oaath-protocol-0.3.0.tgz",
-    "@oaath/sdk": "file:vendor/oaath/oaath-sdk-0.3.0.tgz",
-    "@oaath/server": "file:vendor/oaath/oaath-server-0.3.0.tgz",
-    "@oaath/testing": "file:vendor/oaath/oaath-testing-0.3.0.tgz",
+    "@oaath/protocol": "file:vendor/oaath/oaath-protocol-0.4.0.tgz",
+    "@oaath/sdk": "file:vendor/oaath/oaath-sdk-0.4.0.tgz",
+    "@oaath/testing": "file:vendor/oaath/oaath-testing-0.4.0.tgz",
     "ws": "8.23.2",
   },
   "packages": {
@@ -180,9 +179,9 @@
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
 
-    "@oaath/protocol": ["@oaath/protocol@vendor/oaath/oaath-protocol-0.3.0.tgz", { "dependencies": { "@noble/curves": "1.9.1", "viem": "2.55.8" } }, "sha512-UU5Cu3kb+yaw2ZBDZO3eqkvskhMP7XSxnYZpDnM8dsBFhe7aayE1oU7oEVF2QeschxC23uKg1eutJjudvX601Q=="],
+    "@oaath/protocol": ["@oaath/protocol@vendor/oaath/oaath-protocol-0.4.0.tgz", { "dependencies": { "@noble/curves": "1.9.1", "@noble/hashes": "1.8.0", "cetane": "0.0.7" } }, "sha512-d+n5LALTWQwHR06U4fv/4FD9EaPXAFDe9TgsMOkuRBn2NUtek9dFR97aWzAJOVAKFJal8exgqgo9u4U7ObmgnQ=="],
 
-    "@oaath/sdk": ["@oaath/sdk@vendor/oaath/oaath-sdk-0.3.0.tgz", { "dependencies": { "@noble/curves": "1.9.1", "@oaath/protocol": "0.3.0", "viem": "2.55.8" } }, "sha512-ANU/cuTwfw4F2mMcVvzBGjCRJlMMXcMatEt7eH4IQKR9f1BswccFoVugHN76EHszBRzsfXh5q8/B+qqxX9GmCQ=="],
+    "@oaath/sdk": ["@oaath/sdk@vendor/oaath/oaath-sdk-0.4.0.tgz", { "dependencies": { "@noble/curves": "1.9.1", "@noble/hashes": "1.8.0", "@oaath/protocol": "0.4.0", "cetane": "0.0.7", "jose": "6.2.12" } }, "sha512-3U8F5Ziq+CwIQEB1tpNElGxYgL9RdjQkXflr/mi4kUv2EUm7BmVii36B3SCYSfpqlJX1XzM690/0AOzYZ4Az2Q=="],
 
     "@openzeppelin/contracts": ["@openzeppelin/contracts@5.6.1", "", {}, "sha512-Ly6SlsVJ3mj+b18W3R8gNufB7dTICT105fJhodGAGgyC2oqnBAhqSiNDJ8V8DLY05cCz81GLI0CU5vNYA1EC/w=="],
 
@@ -454,6 +453,8 @@
 
     "isows": ["isows@1.0.7", "", { "peerDependencies": { "ws": "*" } }, "sha512-I1fSfDCZL5P0v33sVqeTDSpcstAg/N+wF5HS033mogOVIp4B+oHC7oOCsA3axAbBSGTJ8QubbNmnIRN/h8U7hg=="],
 
+    "jose": ["jose@6.2.12", "", {}, "sha512-9NiFmJEex0sy2Dk58j2UGBSHgUs2ypF9eZSu4L6vjOX3Dp96Sw1F3uL+H+D1sx02jZZdzUT0HgvCy59CuvXcWw=="],
+
     "js-sha3": ["js-sha3@0.8.0", "", {}, "sha512-gF1cRrHhIzNfToc802P800N8PpXS+evLLXfsVpowqmAFR9uwbi89WvXg2QspOmXL8QL86J4T1EpFu+yUkwJY3Q=="],
 
     "js-yaml": ["js-yaml@4.3.2", "", { "dependencies": { "argparse": "^2.0.1" }, "bin": { "js-yaml": "bin/js-yaml.js" } }, "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA=="],
@@ -644,6 +645,10 @@
 
     "@manypkg/get-packages/fs-extra": ["fs-extra@8.1.0", "", { "dependencies": { "graceful-fs": "^4.2.0", "jsonfile": "^4.0.0", "universalify": "^0.1.0" } }, "sha512-yhlQgA6mnOJUKOsRUFsgJdQCvkKhcz8tlZG5HBQfReYZy46OwLcY+Zia0mtdHsOo9y/hP+CxMN0TU9QxoOtG4g=="],
 
+    "@oaath/protocol/cetane": ["cetane@0.0.7", "", { "dependencies": { "@noble/curves": "2.0.1", "@noble/hashes": "2.4.0", "abitype": "1.2.3" } }, "sha512-NvjAplQfkBPIa/ry+9ccZsHk0soIY3sXUsp5ipBo0KNfYBxIbfHHZxVwrx1uNR+6IgiWUImTL50ypG3Gl0S9eg=="],
+
+    "@oaath/sdk/cetane": ["cetane@0.0.7", "", { "dependencies": { "@noble/curves": "2.0.1", "@noble/hashes": "2.4.0", "abitype": "1.2.3" } }, "sha512-NvjAplQfkBPIa/ry+9ccZsHk0soIY3sXUsp5ipBo0KNfYBxIbfHHZxVwrx1uNR+6IgiWUImTL50ypG3Gl0S9eg=="],
+
     "@quansync/fs/quansync": ["quansync@1.0.0", "", {}, "sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA=="],
 
     "cetane/@noble/curves": ["@noble/curves@2.0.1", "", { "dependencies": { "@noble/hashes": "2.0.1" } }, "sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw=="],
@@ -659,6 +664,14 @@
     "unconfig-core/quansync": ["quansync@1.0.0", "", {}, "sha512-5xZacEEufv3HSTPQuchrvV6soaiACMFnq1H8wkVioctoH3TRha9Sz66lOxRwPK/qZj7HPiSveih9yAyh98gvqA=="],
 
     "vite/rolldown": ["rolldown@1.2.11", "", { "dependencies": { "@oxc-project/types": "=0.151.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.2.11", "@rolldown/binding-android-arm64": "1.2.11", "@rolldown/binding-darwin-arm64": "1.2.11", "@rolldown/binding-darwin-x64": "1.2.11", "@rolldown/binding-freebsd-x64": "1.2.11", "@rolldown/binding-linux-arm-gnueabihf": "1.2.11", "@rolldown/binding-linux-arm64-gnu": "1.2.11", "@rolldown/binding-linux-arm64-musl": "1.2.11", "@rolldown/binding-linux-ppc64-gnu": "1.2.11", "@rolldown/binding-linux-s390x-gnu": "1.2.11", "@rolldown/binding-linux-x64-gnu": "1.2.11", "@rolldown/binding-linux-x64-musl": "1.2.11", "@rolldown/binding-openharmony-arm64": "1.2.11", "@rolldown/binding-win32-arm64-msvc": "1.2.11", "@rolldown/binding-win32-x64-msvc": "1.2.11" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-qpSwIyz0jHQq5qXBTNxFmE6664rJ7O+4TvPFOiOaBSrz8IOHc1koKKSqTM2H6u1UG1+TveuC6vaDHKXFOvb1Kw=="],
+
+    "@oaath/protocol/cetane/@noble/curves": ["@noble/curves@2.0.1", "", { "dependencies": { "@noble/hashes": "2.0.1" } }, "sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw=="],
+
+    "@oaath/protocol/cetane/@noble/hashes": ["@noble/hashes@2.4.0", "", {}, "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="],
+
+    "@oaath/sdk/cetane/@noble/curves": ["@noble/curves@2.0.1", "", { "dependencies": { "@noble/hashes": "2.0.1" } }, "sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw=="],
+
+    "@oaath/sdk/cetane/@noble/hashes": ["@noble/hashes@2.4.0", "", {}, "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="],
 
     "cetane/@noble/curves/@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
 
@@ -693,5 +706,9 @@
     "vite/rolldown/@rolldown/binding-win32-arm64-msvc": ["@rolldown/binding-win32-arm64-msvc@1.2.11", "", { "os": "win32", "cpu": "arm64" }, "sha512-jByxb6qfd+bH1xUd0qnfFnb17i9sWBPY2tOavJ0l3tdr3OTu+Kvtm8cd/JV5nFt657b1VqGltxg9olOEfofXWw=="],
 
     "vite/rolldown/@rolldown/binding-win32-x64-msvc": ["@rolldown/binding-win32-x64-msvc@1.2.11", "", { "os": "win32", "cpu": "x64" }, "sha512-/PzKqzAJ03i19oy2ItPvyvaVjOjBCNnfaJs8yvUdGBKmiESgnrJSQ2awd81QzFbbnAmu7YO9ZnJrDCb9VSJPRA=="],
+
+    "@oaath/protocol/cetane/@noble/curves/@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
+
+    "@oaath/sdk/cetane/@noble/curves/@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
   }
 }
