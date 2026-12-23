@@ -172,7 +172,8 @@ import {
 } from "@moesi/oaath";
 
 // `oaath` is the application's configured public OAAth SDK instance.
-await requestOAAthPlanPermission({ oaath, plans: [plan] });
+const permission = await requestOAAthPlanPermission({ oaath, plans: [plan] });
+if (permission.status === "pending") return permission;
 const provider = createOAAthExecutionProvider({ oaath });
 const executionReview = await moesi.reviewExecution({ plan, provider });
 if (executionReview.provider.status === "blocked") {
@@ -183,7 +184,7 @@ const result = await moesi.apply({ plan, provider, executionReview }).wait();
 
 The adapter compiles one all-chain permission request, reuses covered authority,
 and exposes the SDK's actual session signer, route and onchain enforcement.
-A member client on OAAth 0.3.11+ may return
+A member client on OAAth 0.4.0 may return
 `{ status: "pending", requestId, expiresAt }` until the account root approves.
 Call `requestOAAthPlanPermission` again after that approval; it redeems the
 journaled request and does not start another one. Review still requires the
@@ -194,7 +195,7 @@ postconditions. The [CLI](packages/cli/README.md#oaath-execution) supports expli
 with a caller-owned SDK module and a separate `authorize` command.
 
 Development uses the exact OAAth artifacts in [`vendor/oaath`](vendor/oaath/README.md),
-with commit provenance and checksums. They are the published `@oaath/*@0.3.0` release.
+with npm provenance and checksums. They are the published `@oaath/*@0.4.0` release.
 `bun run smoke:packed:oaath` proves two local chains, one Grant, SDK/store handle
 recreation and CLI recovery after OS-process loss. The producer retains a Run
 reference before SDK observation, then is killed. A new packed CLI process
@@ -572,7 +573,7 @@ The source packages are versioned together as `0.15.6`, with package-specific
 release notes in [the changelog](CHANGELOG.md). `0.15.0` is the first published
 release of this rebuild; registry `0.13.0` predates it, and `0.14.0` was never
 published. The OAAth
-adapter requires the matching `@oaath/sdk@0.3.0` public contract and development
+adapter requires the matching `@oaath/sdk@0.4.0` public contract and development
 uses the exact published tarballs with checksummed provenance.
 
 Changesets owns versions, changelogs, and tags for the fixed group:

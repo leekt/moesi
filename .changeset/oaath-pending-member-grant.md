@@ -11,6 +11,5 @@ authorization. `moesi authorize` exits 3 and prints the request id, the Unix
 expiry, and the instruction to run the same command again. Authorization JSON
 is now `moesi.cli-permission/v3`.
 
-The development pin remains `@oaath/sdk@0.3.0`, which settles approval inside
-`requestPermission`. Pending redemption runs when the supplied client exposes
-the 0.3.11+ result.
+The adapter now requires `@oaath/sdk@0.4.0`. It compiles top-level `calls`
+and removes the `onPending` callback. Use the returned pending status.

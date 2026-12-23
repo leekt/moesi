@@ -1,6 +1,10 @@
 import { createLocalOwnerAnvilFixture } from "@oaath/testing/anvil";
 
-export const fixture = await createLocalOwnerAnvilFixture({ wallet: "browser", bundler: "reject" });
+export const fixture = await createLocalOwnerAnvilFixture({
+  chainId: 31337,
+  wallet: "browser",
+  bundler: "reject",
+});
 let stop = false;
 let withWallet = true;
 export function stopAfterNextSend() {

@@ -44,6 +44,7 @@ try {
     for (const bundler of localSession ? ["accept"] : ["accept", "reject"]) {
       stage = `owner_${wallet}_${bundler}_fixture`;
       fixture = await createLocalOwnerAnvilFixture({
+        chainId: 31337,
         wallet,
         bundler,
         ...(accountVersion ? { kernelVersion: accountVersion } : {}),

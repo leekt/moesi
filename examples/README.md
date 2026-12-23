@@ -45,7 +45,7 @@ Each `main.mjs` exports a small `run` function. The two basic provider paths use
 [the same literal manifest](shared/manifest.mjs). The drift example includes a
 permissionless demonstration contract and bytecode compiled with solc 0.8.30,
 Shanghai and optimizer 200 runs. Application code imports only public `moesi`,
-`moesi/cetane`, `@moesi/oaath` and `cetane` APIs. The OAAth fixture also uses its SDK's viem owner-wallet API.
+`moesi/cetane`, `@moesi/oaath` and `cetane` APIs.
 
 To use a workflow in your own application, copy its directory and `shared` if
 imported, install the public packages, and call `run` with your own clients. The
@@ -58,9 +58,9 @@ in the application. Close the supplied clients/SDK when your application is done
 The local runner uses `@oaath/testing/anvil` for OAAth setup. That test package
 owns the local authorization and protocol fixture; it is not application signing
 custody. Current development uses the exact checksummed SDK tarballs under
-`vendor/oaath`, because registry `@oaath/sdk@0.1.0` lacks the required public APIs.
-Use matching supported releases when available, or these exact tarballs for a
-local consumer; do not import a sibling repository's source.
+`vendor/oaath`. Use the same published 0.4.0 packages or these exact tarballs.
+If a member request is pending, reopen the same SDK stores and run the
+workflow again after approval.
 
 These examples automatically accept their known local plans at the commented
 review checkpoint. In an application, present the exact plan and provider review

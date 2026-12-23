@@ -5,7 +5,7 @@ The optional Moesi execution provider over the public OAAth SDK.
 Install this adapter alongside `moesi` and its exact SDK peer.
 
 ```sh
-bun add moesi @moesi/oaath @oaath/sdk@0.3.0
+bun add moesi @moesi/oaath @oaath/sdk@0.4.0
 ```
 
 Start with the [Moesi package guide](https://github.com/leekt/moesi/tree/main/packages/moesi)
@@ -31,33 +31,9 @@ before consent. Every plan still has its own immutable execution review and Run.
 This selector-level permission can cover more calldata than the plan; the
 adapter independently submits only the exact reviewed calls.
 
-### Show owner approval progress
-
-With the pinned SDK's issuer flow, the authorization promise waits for the
-owner's decision. Use `onPending` to show the eight-character match code and
-expiry in Unix milliseconds. Clear the notice when authorization settles.
-
-```ts
-import { requestOAAthPlanPermission } from "@moesi/oaath";
-
-try {
-  await requestOAAthPlanPermission({
-    oaath,
-    plans: [plan],
-    onPending: ({ matchCode, expiresAt }) => showApprovalProgress({ matchCode, expiresAt }),
-  });
-} finally {
-  clearApprovalProgress();
-}
-```
-
-The notice also includes `requestId` for display correlation. It carries display
-metadata only. Wait for authorization to resolve before reviewing or applying
-the plan. Wallet approvals and Grant reuse do not send this notice.
-
 ### Pending member approval
 
-OAAth 0.3.11+ can resolve `requestPermission` to
+An OAAth OAuth connection can resolve `requestPermission` to
 `{ state: "pending", requestId, expiresAt }` while the account root has not
 approved. `expiresAt` is Unix seconds. `requestOAAthPlanPermission` returns
 `{ status: "pending", requestId, expiresAt }` and does not read a Grant.
@@ -75,10 +51,9 @@ if (permission.status === "pending") {
 }
 ```
 
-Review and apply still require an adopted Grant. The pinned development SDK is
-`@oaath/sdk@0.3.0`, which settles approval inside `requestPermission` and has
-no `redeemPending`. The pending result is handled when the supplied client
-returns it.
+Review and apply require an adopted Grant. A rejected redemption ends the
+attempt without opening another authorization. Requests carry top-level
+`calls`. A plan with no calls cannot request full account access.
 
 Packing defaults to `"per-chain"`: all steps on a chain are reviewed together
 and sent once through `grant.sendCalls`. The default `perChainOperationLimit`
@@ -97,7 +72,7 @@ nothing here names them:
 const provider = createOAAthExecutionProvider({
   oaath, // createOAAth({ chains, account: fleetAccount, stores }), no `approvals`
   account: { address: fleetAccount },
-  owner: walletClient, // connected wallet, local viem wallet, or any SDK owner key
+  owner: walletClient, // SDK-compatible owner key
   signer: "auto",
 });
 ```
@@ -179,10 +154,10 @@ so a changed SDK identity invalidates review even when the logical name stays
 the same. Without an explicit binding, the manifest's logical ID must match
 the SDK's native ID.
 
-With SDK 0.3.0, `chains` accepts SDK chain descriptors or the output of
-`createViemChainPorts` from `@oaath/sdk/viem`. Browser IndexedDB
-persists the encrypted session before one wallet EIP-712 approval. A local viem
-wallet works too; outside a browser, supply an explicit origin and durable SDK
+Use `createCetaneChainPorts` from `@oaath/sdk/cetane` with `publicRpcUrls`
+and an optional `bundlerUrls` pool. Browser IndexedDB persists the encrypted
+session before one wallet EIP-712 approval. Outside a browser, supply an
+explicit origin and durable SDK
 stores. Session installation, signing, recovery and revocation remain SDK-owned.
 Keep its Grant, operation, key and context stores together. Covered later plans
 reuse the Grant without another owner approval; every plan still requires its own
@@ -199,8 +174,6 @@ retained SDK stores. Owner observation needs no connected wallet or permission.
 
 Development currently requires the exact OAAth artifacts in `vendor/oaath`.
 Their provenance and SHA-256 sums are checked into that directory. The current
-artifacts and SDK peer requirement are `0.3.0`, packed from the published npm
-release; `provenance.json` records its source commit. The production adapter
-imports only `@oaath/sdk`, `moesi`, and `cetane`. The pinned OAAth SDK
-still uses viem internally and accepts viem owner wallets.
+artifacts and SDK peer requirement are `0.4.0` from the npm registry.
+The production adapter imports only `@oaath/sdk`, `moesi` and `cetane`.
 Local integration fixtures remain owned by the packed `@oaath/testing/anvil`.

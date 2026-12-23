@@ -1,5 +1,6 @@
 import type {
   Oaath,
+  OaathOAuthClient,
   OaathOperationHandle,
   OaathOperationLane,
   OaathOwnerAccount,
@@ -41,7 +42,7 @@ const REFERENCE =
 const LANE_ID = /^[A-Za-z0-9_-]{1,32}$/;
 
 export interface OAAthExecutionProviderInput {
-  readonly oaath: Oaath | OaathOwnerClient;
+  readonly oaath: Oaath | OaathOAuthClient | OaathOwnerClient;
   /** Existing smart-account identity; the SDK verifies the deployed account and root owner. */
   readonly account?: OAAthAccountBinding;
   /** The account's root owner key: a connected wallet or any SDK signing profile. */
@@ -131,7 +132,9 @@ export function createOAAthExecutionProvider(
   const laneSegment = laneKey ? `lane.${laneKey.nonceKey}.${laneKey.id}` : "default";
   const account = parseOAAthAccount(optionalField(input, "account"));
   const connect =
-    optionalField(client, "connect") === undefined ? undefined : connectionFactory(client as Oaath);
+    optionalField(client, "connect") === undefined
+      ? undefined
+      : connectionFactory(client as Oaath | OaathOAuthClient);
   const accountFactory =
     optionalField(client, "account") === undefined
       ? undefined
