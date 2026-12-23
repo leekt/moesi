@@ -89,7 +89,28 @@ export async function openOAAth() {
       const broken = join(directory, "broken.mjs");
       await writeFile(broken, 'throw new Error("private module diagnostic");');
       await expect(createCliOAAthRuntime(broken)).rejects.toMatchObject({
-        code: "oaath_client_invalid",
+        code: "oaath_client_load_failed",
+        message: "OAAth client module could not be opened",
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["export const openOAAth = 42;", "oaath_client_factory_invalid"],
+    [
+      'export async function openOAAth() { throw { get code() { throw new Error("private"); }, message: "private" }; }',
+      "oaath_client_open_failed",
+    ],
+    ["export function openOAAth() { return { oaath: null }; }", "oaath_client_invalid"],
+  ])("reports the startup stage for %s", async (source, code) => {
+    const directory = await mkdtemp(join(tmpdir(), "moesi-client-"));
+    try {
+      const module = join(directory, "client.mjs");
+      await writeFile(module, source);
+      await expect(createCliOAAthRuntime(module)).rejects.toMatchObject({
+        code,
         message: "OAAth client module could not be opened",
       });
     } finally {

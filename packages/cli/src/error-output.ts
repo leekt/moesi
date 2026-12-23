@@ -112,6 +112,12 @@ const ERROR_HELP: Readonly<Record<string, string>> = {
     "The fleet baseline exceeds the input limit. Select a smaller fleet group.",
   oaath_adapter_unavailable:
     "Install @moesi/oaath and its exact compatible @oaath/sdk peer in the CLI application.",
+  oaath_client_load_failed:
+    "Check the --oaath-client module path, dependencies and top-level initialization.",
+  oaath_client_factory_invalid:
+    "Export a named openOAAth() function from the --oaath-client module.",
+  oaath_client_open_failed:
+    "The openOAAth() factory failed. Check its SDK configuration and access to local stores.",
   oaath_client_invalid:
     "The client module could not provide valid OAAth options. Export openOAAth() returning { oaath, account?, owner?, signer?, payer?, lane? }.",
   oaath_plan_has_no_calls:

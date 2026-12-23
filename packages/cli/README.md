@@ -231,6 +231,12 @@ handles the pending result when the supplied client exposes it.
 Supply `--oaath-client ./client.mjs`, an explicit local JavaScript module with
 `export async function openOAAth()` returning the options for
 `createOAAthExecutionProvider` (`{ oaath, account?, owner?, signer?, payer?, lane? }`).
+The CLI reports `oaath_client_load_failed` for import failures,
+`oaath_client_factory_invalid` for a missing or non-callable export and
+`oaath_client_open_failed` if the factory throws or rejects. Invalid returned
+options still produce `oaath_client_invalid`. These codes identify local
+startup stages without exposing exception messages.
+
 This module is application code and is executed when selected. It owns the SDK
 realm, credentials and durable store configuration. Each invocation must reopen
 the same realm/stores for review and recovery. The CLI closes the returned SDK
