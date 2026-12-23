@@ -31,11 +31,20 @@ export const createCliOAAthRuntime: CliOAAthRuntimeFactory = async (clientModule
   let options: Parameters<typeof adapter.createOAAthExecutionProvider>[0];
   let client: typeof options.oaath;
   let close: () => Promise<void>;
+  // Only the CLI chooses this code. Even a thrown object's properties may be unsafe.
+  let stage:
+    | "oaath_client_load_failed"
+    | "oaath_client_factory_invalid"
+    | "oaath_client_open_failed"
+    | "oaath_client_invalid" = "oaath_client_load_failed";
   try {
     const module: unknown = await import(pathToFileURL(resolve(clientModule)).href);
+    stage = "oaath_client_factory_invalid";
     const open: unknown = Reflect.get(module as object, "openOAAth");
     if (typeof open !== "function") throw new Error("invalid_factory");
+    stage = "oaath_client_open_failed";
     options = await open();
+    stage = "oaath_client_invalid";
     client = Object.getOwnPropertyDescriptor(options, "oaath")?.value;
     const method = Object.getOwnPropertyDescriptor(client, "close")?.value;
     if (typeof method !== "function") throw new Error("invalid_client");
@@ -43,7 +52,7 @@ export const createCliOAAthRuntime: CliOAAthRuntimeFactory = async (clientModule
       await method.call(client);
     };
   } catch {
-    throw new CliError("oaath_client_invalid", "OAAth client module could not be opened");
+    throw new CliError(stage, "OAAth client module could not be opened");
   }
   try {
     const provider = adapter.createOAAthExecutionProvider(options);
